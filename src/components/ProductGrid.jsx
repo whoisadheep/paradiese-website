@@ -1,10 +1,23 @@
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Package, Sparkles } from 'lucide-react';
 import { products, productCategories } from '../data/products';
 import ProductCard from './ProductCard';
 
-export default function ProductGrid({ onSelectProduct }) {
-  const [activeTab, setActiveTab] = useState('all');
+export default function ProductGrid({
+  onSelectProduct,
+  activeCategory: controlledCategory,
+  onSelectCategory,
+}) {
+  const [internalTab, setInternalTab] = useState('all');
+  const activeTab = controlledCategory ?? internalTab;
+
+  const setActiveTab = (tabId) => {
+    if (onSelectCategory) {
+      onSelectCategory(tabId);
+    } else {
+      setInternalTab(tabId);
+    }
+  };
 
   const filteredProducts = useMemo(() => {
     if (activeTab === 'all') return products;
@@ -23,7 +36,7 @@ export default function ProductGrid({ onSelectProduct }) {
   return (
     <section id="products" className="py-14 sm:py-18 md:py-24 bg-ivory">
       <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8">
-        {/* ── Section Header matching Reference Image ── */}
+        {/* ── Section Header ── */}
         <div className="mb-8 sm:mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-leaf mb-2">
@@ -34,15 +47,14 @@ export default function ProductGrid({ onSelectProduct }) {
               Our pantry essentials
             </h2>
             <p className="mt-1 text-sm sm:text-base text-muted">
-              Simple ingredients. Endless possibilities. 15 premium kitchen essentials.
+              Simple ingredients. Endless possibilities. Click any pouch for pack sizes (100 g – 1 kg) & GST details.
             </p>
           </div>
 
-          {/* ── Pack Sizes Pill Badge matching Reference ── */}
           <div className="flex items-center gap-2 rounded-full border border-forest/15 bg-cream/70 px-3.5 sm:px-4 py-2 text-[11px] sm:text-xs md:text-sm text-dark/85 self-start md:self-auto shadow-2xs max-w-full">
             <Package size={15} strokeWidth={1.8} className="text-forest shrink-0" />
             <span className="font-medium truncate sm:whitespace-normal">
-              Available Pack Sizes: <span className="font-semibold text-forest">100 g • 200 g • 500 g • 1 kg</span>
+              Pack Sizes: <span className="font-semibold text-forest">100 g • 200 g • 500 g • 1 kg</span>
             </span>
           </div>
         </div>
@@ -77,14 +89,11 @@ export default function ProductGrid({ onSelectProduct }) {
           })}
         </div>
 
-        {/* ── Responsive Product Cards Grid (5-column on desktop, 3 on tablet, 2 on mobile) ── */}
+        {/* ── Responsive Product Cards Grid ── */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 lg:gap-5">
           {filteredProducts.map((product) => (
             <div key={product.id}>
-              <ProductCard
-                product={product}
-                onSelect={onSelectProduct}
-              />
+              <ProductCard product={product} onSelect={onSelectProduct} />
             </div>
           ))}
         </div>

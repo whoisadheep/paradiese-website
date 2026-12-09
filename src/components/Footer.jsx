@@ -1,4 +1,4 @@
-import { Leaf, MapPin, Phone, Mail } from 'lucide-react';
+import { MapPin, Phone, Mail, ShieldCheck } from 'lucide-react';
 import { useLenis } from 'lenis/react';
 import { brandInfo, products, navLinks } from '../data/products';
 
@@ -18,7 +18,7 @@ export default function Footer() {
     const target = document.querySelector(href);
     if (target) {
       if (lenis) {
-        lenis.scrollTo(target, { offset: -70, duration: 1.2 });
+        lenis.scrollTo(target, { offset: -96, duration: 1.2 });
       } else {
         target.scrollIntoView({ behavior: 'smooth' });
       }
@@ -32,7 +32,7 @@ export default function Footer() {
     <footer className="bg-forest-deep text-cream border-t border-forest-light/40" role="contentinfo">
       <div className="max-w-7xl mx-auto pt-12 sm:pt-16 pb-10 sm:pb-12 px-4 sm:px-6 md:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-8 lg:gap-10 pb-10 sm:pb-12 border-b border-cream/10">
-          {/* Col 1 — Brand with Actual Logo */}
+          {/* Col 1 — Brand & Regulatory Compliance */}
           <div className="md:col-span-4 lg:col-span-3 flex flex-col items-start">
             <a
               href="#home"
@@ -57,16 +57,21 @@ export default function Footer() {
               {brandInfo.description}
             </p>
 
-            <div className="flex items-center gap-2 text-xs text-cream/50">
-              <span className="w-1.5 h-1.5 rounded-full bg-leaf shrink-0" />
-              <span>Natural Dehydrated Food Products & Spice Powders</span>
+            <div className="rounded-xl bg-forest/50 border border-cream/10 px-3 py-2.5 text-[11px] text-cream/80 space-y-1 w-full">
+              <div className="flex items-center gap-1.5 font-semibold text-gold">
+                <ShieldCheck size={13} className="text-leaf shrink-0" />
+                <span>FSSAI Lic. No: {brandInfo.compliance.fssaiLicenseNumber}</span>
+              </div>
+              <p className="text-cream/60">
+                GSTIN: {brandInfo.compliance.gstin} • Origin: {brandInfo.compliance.countryOfOrigin}
+              </p>
             </div>
           </div>
 
           {/* Col 2 — Head Office & Contact */}
           <div className="md:col-span-4 lg:col-span-3">
             <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-gold mb-4">
-              Head Office
+              Head Office & Packer
             </h4>
             <div className="flex items-start gap-2.5 text-xs text-cream/75 leading-relaxed mb-4">
               <MapPin size={16} className="text-leaf shrink-0 mt-0.5" />

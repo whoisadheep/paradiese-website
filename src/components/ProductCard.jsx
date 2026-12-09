@@ -1,11 +1,39 @@
-import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
+import { ShoppingBag, Check } from 'lucide-react';
+import { useCart } from '../context/cartStore';
+import { formatInr } from '../lib/commerce/money';
 
 export default function ProductCard({ product, onSelect }) {
+  const { addItem } = useCart();
+  const [justAdded, setJustAdded] = useState(false);
+
+  const baseVariant = product.variants[0];
+  const discountPct =
+    baseVariant?.mrpPaise && baseVariant?.pricePaise
+      ? Math.round(((baseVariant.mrpPaise - baseVariant.pricePaise) / baseVariant.mrpPaise) * 100)
+      : 0;
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onSelect(product);
     }
+  };
+
+  const handleQuickAdd = (e) => {
+    e.stopPropagation();
+    addItem({
+      productId: product.id,
+      sku: baseVariant.sku,
+      name: product.name,
+      variantLabel: baseVariant.weightLabel,
+      quantity: 1,
+      unitPricePaise: baseVariant.pricePaise,
+      gstRatePercent: product.gstRatePercent,
+      image: product.image,
+    });
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1400);
   };
 
   return (
@@ -29,9 +57,14 @@ export default function ProductCard({ product, onSelect }) {
             height={390}
           />
         </div>
+        {discountPct > 0 && (
+          <span className="absolute top-2 left-2 rounded-full bg-forest text-cream px-2 py-0.5 text-[10px] font-bold shadow-xs">
+            Save {discountPct}%
+          </span>
+        )}
       </div>
 
-      {/* ── Content Area matching Reference Design ── */}
+      {/* ── Content Area with Sample MRP & Quick Add ── */}
       <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between bg-ivory">
         <div>
           <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.14em] text-leaf">
@@ -40,13 +73,43 @@ export default function ProductCard({ product, onSelect }) {
           <h3 className="mt-0.5 sm:mt-1 font-serif text-sm sm:text-base lg:text-lg font-bold text-dark group-hover:text-forest transition-colors leading-snug line-clamp-2">
             {product.name}
           </h3>
+
+          {/* Sample MRP & Selling Price */}
+          <div className="mt-1.5 flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+            <span className="text-sm sm:text-base font-bold text-forest">
+              {formatInr(baseVariant.pricePaise)}
+            </span>
+            <span className="text-[11px] text-muted line-through">
+              {formatInr(baseVariant.mrpPaise)}
+            </span>
+            <span className="text-[10px] font-medium text-muted">
+              / {baseVariant.weightLabel}
+            </span>
+          </div>
         </div>
 
-        <div className="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-cream/80 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-forest group-hover:translate-x-0.5 transition-transform">
-            Discover product
-            <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
-          </span>
+        <div className="mt-3 pt-2.5 border-t border-cream/80 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleQuickAdd}
+            className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 px-3 text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+              justAdded
+                ? 'bg-leaf text-white'
+                : 'bg-cream/85 hover:bg-forest text-forest hover:text-cream border border-forest/15'
+            }`}
+          >
+            {justAdded ? (
+              <>
+                <Check size={13} strokeWidth={2.5} />
+                Added to Cart
+              </>
+            ) : (
+              <>
+                <ShoppingBag size={13} strokeWidth={2} />
+                Add {baseVariant.weightLabel}
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>

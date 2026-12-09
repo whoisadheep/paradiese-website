@@ -19,7 +19,7 @@ export default function Hero() {
   return (
     <section
       id="home"
-      className="relative w-full bg-cream/70 overflow-hidden pt-20 sm:pt-24 lg:pt-32 pb-10 sm:pb-14 lg:pb-20 border-b border-cream"
+      className="relative w-full bg-cream/70 overflow-hidden pt-28 sm:pt-32 lg:pt-36 pb-10 sm:pb-14 lg:pb-20 border-b border-cream"
     >
       {/* Warm natural ambient background */}
       <div

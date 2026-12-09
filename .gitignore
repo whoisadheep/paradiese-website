@@ -23,6 +23,12 @@ dist-ssr
 *.sln
 *.sw?
 
+# Environment files (keep template committed, ignore real secrets)
+.env
+.env.*
+!.env.example
+.vercel
+
 # Temporary test scripts & screenshots
 screenshot-*.png
 review-*.png
