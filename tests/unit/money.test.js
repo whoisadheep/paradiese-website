@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateCartSummary,
   calculateLineItem,
+  calculatePer100gPaise,
   formatInr,
   paiseToRupees,
   rupeesToPaise,
@@ -68,5 +69,12 @@ describe('Money & GST Integer-Paise Utilities', () => {
     expect(summary.subtotalPaise).toBe(21000);
     expect(summary.discountPaise).toBe(21000);
     expect(summary.grandTotalPaise).toBe(5000); // shipping only when subtotal fully discounted
+  });
+
+  it('computes accurate per-100g unit economics across pack weights', () => {
+    expect(calculatePer100gPaise(11900, 100)).toBe(11900);
+    expect(calculatePer100gPaise(51400, 500)).toBe(10280);
+    expect(calculatePer100gPaise(95900, 1000)).toBe(9590);
+    expect(() => calculatePer100gPaise(1000, 0)).toThrow(RangeError);
   });
 });

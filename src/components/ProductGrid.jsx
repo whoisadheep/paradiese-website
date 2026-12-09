@@ -4,7 +4,6 @@ import { products, productCategories } from '../data/products';
 import ProductCard from './ProductCard';
 
 export default function ProductGrid({
-  onSelectProduct,
   activeCategory: controlledCategory,
   onSelectCategory,
 }) {
@@ -93,7 +92,7 @@ export default function ProductGrid({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 lg:gap-5">
           {filteredProducts.map((product) => (
             <div key={product.id}>
-              <ProductCard product={product} onSelect={onSelectProduct} />
+              <ProductCard product={product} />
             </div>
           ))}
         </div>

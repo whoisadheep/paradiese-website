@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Leaf,
   Menu,
@@ -21,12 +22,10 @@ import { useCart } from '../context/cartStore';
 import { formatInr } from '../lib/commerce/money';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 
-export default function Navbar({
-  onSelectCategory,
-  onSelectProduct,
-  onOpenCart,
-}) {
+export default function Navbar({ onSelectCategory, onOpenCart }) {
   const lenis = useLenis();
+  const location = useLocation();
+  const navigate = useNavigate();
   const scrolled = useScrollPosition();
   const { itemCount } = useCart();
 
@@ -39,10 +38,23 @@ export default function Navbar({
   const searchInputRef = useRef(null);
   const dropdownRef = useRef(null);
 
-  // Track active section on scroll
+  // Track active section on scroll while on HomePage
   useEffect(() => {
+    if (location.pathname !== '/') {
+      return undefined;
+    }
+
     const handleScrollSpy = () => {
-      const sections = ['home', 'collections', 'products', 'story', 'quality', 'b2b', 'contact'];
+      const sections = [
+        'home',
+        'collections',
+        'bundles',
+        'products',
+        'story',
+        'quality',
+        'b2b',
+        'contact',
+      ];
       const scrollPos = window.scrollY + 140;
 
       for (const section of sections) {
@@ -58,11 +70,11 @@ export default function Navbar({
       }
     };
 
+    handleScrollSpy();
     window.addEventListener('scroll', handleScrollSpy, { passive: true });
     return () => window.removeEventListener('scroll', handleScrollSpy);
-  }, []);
+  }, [location.pathname]);
 
-  // Lock background scroll while mobile menu or search modal is open
   useEffect(() => {
     if (mobileOpen || searchOpen) {
       lenis?.stop();
@@ -77,7 +89,6 @@ export default function Navbar({
     };
   }, [mobileOpen, searchOpen, lenis]);
 
-  // Focus search input & handle Escape key
   useEffect(() => {
     if (searchOpen) {
       setTimeout(() => searchInputRef.current?.focus(), 60);
@@ -93,7 +104,6 @@ export default function Navbar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [searchOpen]);
 
-  // Close desktop dropdown on outside click
   useEffect(() => {
     if (!collectionsOpen) return undefined;
     const handleClickOutside = (e) => {
@@ -111,6 +121,11 @@ export default function Navbar({
       setCollectionsOpen(false);
       document.body.style.overflow = '';
       lenis?.start();
+
+      if (location.pathname !== '/') {
+        navigate(href === '#home' ? '/' : `/${href}`);
+        return;
+      }
 
       setTimeout(() => {
         if (href === '#home') {
@@ -131,7 +146,7 @@ export default function Navbar({
         }
       }, 80);
     },
-    [lenis]
+    [lenis, location.pathname, navigate]
   );
 
   const handleNavClick = useCallback(
@@ -168,6 +183,8 @@ export default function Navbar({
     []
   );
 
+  const currentActiveSection = location.pathname !== '/' ? 'products' : activeSection;
+
   return (
     <>
       <header
@@ -178,7 +195,7 @@ export default function Navbar({
         }`}
         role="banner"
       >
-        {/* ── Top Storefront Utility Strip ── */}
+        {/* Top Storefront Utility Strip */}
         <div className="bg-forest-deep text-cream/90 text-[10px] sm:text-[11px] py-1.5 px-3 border-b border-forest-light/40">
           <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 truncate">
@@ -208,9 +225,8 @@ export default function Navbar({
           </div>
         </div>
 
-        {/* ── Main Storefront Navbar ── */}
+        {/* Main Storefront Navbar */}
         <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-4">
-          {/* Brand Logo */}
           <a
             href="#home"
             onClick={(e) => handleNavClick(e, '#home')}
@@ -226,12 +242,11 @@ export default function Navbar({
             />
           </a>
 
-          {/* Desktop Center Navigation */}
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-5 lg:gap-7">
-            <ul className="flex items-center gap-5 lg:gap-7" role="list">
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-4 lg:gap-6">
+            <ul className="flex items-center gap-4 lg:gap-6" role="list">
               {navLinks.map((link) => {
                 const targetId = link.href.replace('#', '');
-                const isActive = activeSection === targetId;
+                const isActive = currentActiveSection === targetId;
 
                 if (link.hasDropdown) {
                   return (
@@ -261,7 +276,6 @@ export default function Navbar({
                         )}
                       </button>
 
-                      {/* Collections Mega-Dropdown */}
                       {collectionsOpen && (
                         <div className="absolute left-0 top-full mt-3 w-80 rounded-2xl bg-ivory border border-forest/10 shadow-xl p-3 z-50 animate-fade-in">
                           <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-leaf">
@@ -335,7 +349,6 @@ export default function Navbar({
 
           {/* Right E-Commerce Utility Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {/* Quick Search Button */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -345,7 +358,6 @@ export default function Navbar({
               <Search size={19} strokeWidth={2} />
             </button>
 
-            {/* Cart Button with Live Badge */}
             <button
               type="button"
               onClick={onOpenCart}
@@ -363,7 +375,6 @@ export default function Navbar({
               </span>
             </button>
 
-            {/* Desktop Primary CTA */}
             <a
               href="#b2b"
               onClick={(e) => handleNavClick(e, '#b2b')}
@@ -373,7 +384,6 @@ export default function Navbar({
               Bulk Quote
             </a>
 
-            {/* Mobile Hamburger Button */}
             <button
               type="button"
               className="md:hidden flex items-center justify-center w-10 h-10 rounded-xl text-forest hover:bg-forest/5 active:bg-forest/10 transition-colors cursor-pointer touch-manipulation"
@@ -387,7 +397,7 @@ export default function Navbar({
         </div>
       </header>
 
-      {/* ── Product Search Modal (Portal) ── */}
+      {/* Product Search Modal (Portal) */}
       {typeof document !== 'undefined' &&
         searchOpen &&
         createPortal(
@@ -435,7 +445,7 @@ export default function Navbar({
                         type="button"
                         onClick={() => {
                           setSearchOpen(false);
-                          onSelectProduct?.(product);
+                          navigate(`/products/${product.slug}`);
                         }}
                         className="w-full flex items-center gap-3.5 p-2.5 rounded-xl hover:bg-cream/70 transition-colors text-left cursor-pointer"
                       >
@@ -470,7 +480,7 @@ export default function Navbar({
           document.body
         )}
 
-      {/* ── Mobile Drawer Rendered via Portal ── */}
+      {/* Mobile Drawer Rendered via Portal */}
       {typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -522,7 +532,7 @@ export default function Navbar({
                 <ul className="flex flex-col gap-1" role="list">
                   {navLinks.map((link) => {
                     const targetId = link.href.replace('#', '');
-                    const isActive = activeSection === targetId;
+                    const isActive = currentActiveSection === targetId;
 
                     return (
                       <li key={link.href}>

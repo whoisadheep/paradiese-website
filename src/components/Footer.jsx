@@ -1,12 +1,21 @@
 import { MapPin, Phone, Mail, ShieldCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
 import { brandInfo, products, navLinks } from '../data/products';
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export default function Footer() {
   const lenis = useLenis();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   function handleSmoothScroll(e, href) {
     e.preventDefault();
+    if (location.pathname !== '/') {
+      navigate(href === '#home' ? '/' : `/${href}`);
+      return;
+    }
     if (href === '#home') {
       if (lenis) {
         lenis.scrollTo(0, { duration: 1.4 });
@@ -123,22 +132,21 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Col 4 — Product Catalogue Quick Links */}
+          {/* Col 4 — SEO Product Catalogue Links */}
           <div className="md:col-span-12 lg:col-span-4">
             <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-gold mb-4">
               Pantry Essentials (15 Products)
             </h4>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:gap-y-2">
               {products.map((product) => (
-                <a
+                <Link
                   key={product.id}
-                  href="#products"
-                  onClick={(e) => handleSmoothScroll(e, '#products')}
+                  to={`/products/${product.slug}`}
                   className="text-cream/70 hover:text-cream text-xs transition-colors group flex items-center gap-1.5 truncate"
                 >
                   <span className="w-1 h-1 rounded-full bg-leaf/60 group-hover:bg-gold transition-colors shrink-0" />
                   <span className="truncate">{product.name}</span>
-                </a>
+                </Link>
               ))}
             </div>
 
@@ -150,7 +158,7 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/50">
-          <p>© {new Date().getFullYear()} PARADIESE — SUNDRY CRUNCHY. All rights reserved.</p>
+          <p>© {CURRENT_YEAR} PARADIESE — SUNDRY CRUNCHY. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <span className="italic font-serif text-cream/60">Taste Never Ends</span>
             <span>•</span>

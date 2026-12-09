@@ -47,6 +47,22 @@ export function formatInr(paise) {
 }
 
 /**
+ * Compute effective price per 100g in integer paise for Anchoring & Unit Economics.
+ * @param {number} pricePaise
+ * @param {number} weightGrams
+ * @returns {number}
+ */
+export function calculatePer100gPaise(pricePaise, weightGrams) {
+  if (!Number.isInteger(pricePaise) || pricePaise < 0) {
+    throw new RangeError('pricePaise must be a non-negative integer.');
+  }
+  if (typeof weightGrams !== 'number' || !Number.isFinite(weightGrams) || weightGrams <= 0) {
+    throw new RangeError('weightGrams must be a positive number.');
+  }
+  return Math.round((pricePaise * 100) / weightGrams);
+}
+
+/**
  * Compute line-item totals and GST split in integer paise.
  * Supports GST-inclusive pricing (standard Indian retail MRP convention)
  * and GST-exclusive pricing (common for B2B wholesale quotes).

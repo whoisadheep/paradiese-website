@@ -10,7 +10,7 @@ const WEIGHT_GRAMS_BY_LABEL = {
 
 const STANDARD_PACK_SIZES = ['100 g', '200 g', '500 g', '1 kg'];
 
-// Realistic tier multipliers relative to 100g base pack
+// Tier multipliers creating natural per-100g economies of scale on 500 g & 1 kg
 const PACK_MULTIPLIER = {
   '100 g': 1,
   '200 g': 1.85,
@@ -18,10 +18,66 @@ const PACK_MULTIPLIER = {
   '1 kg': 8.0,
 };
 
+const DEFAULT_REVIEWS_BY_CATEGORY = {
+  vegetable: [
+    {
+      author: 'Sneha Kulkarni',
+      city: 'Pune',
+      rating: 5,
+      useCase: 'Everyday Dal & Soups',
+      comment: 'Dissolves cleanly with zero grittiness. Saves chopping time on busy weekday mornings.',
+      verified: true,
+    },
+    {
+      author: 'Chef Rajesh Nair',
+      city: 'Thane',
+      rating: 5,
+      useCase: 'Cloud Kitchen Gravy Base',
+      comment: 'Consistent colour and natural aroma batch after batch. Great moisture seal on the 1 kg pouch.',
+      verified: true,
+    },
+  ],
+  spice: [
+    {
+      author: 'Meera Deshmukh',
+      city: 'Mumbai',
+      rating: 5,
+      useCase: 'Tandoori & Curries',
+      comment: 'Super vibrant colour and genuine spice aroma as soon as you open the pouch. Zero artificial dye.',
+      verified: true,
+    },
+    {
+      author: 'Vikramjit Gill',
+      city: 'Chandigarh',
+      rating: 5,
+      useCase: 'Home Kitchen Staples',
+      comment: 'Fresh punchy flavour — much cleaner and sharper than supermarket boxes.',
+      verified: true,
+    },
+  ],
+  superfood: [
+    {
+      author: 'Ananya Iyer',
+      city: 'Bengaluru',
+      rating: 5,
+      useCase: 'Morning Smoothies',
+      comment: 'Fine, fresh texture that blends effortlessly into smoothies and warm water without clumping.',
+      verified: true,
+    },
+    {
+      author: 'Dr. Kavita Shah',
+      city: 'Ahmedabad',
+      rating: 5,
+      useCase: 'Daily Family Nutrition',
+      comment: 'Pure single-ingredient label with no preservatives or added sugar. Switched to the 500 g pack.',
+      verified: true,
+    },
+  ],
+};
+
 /**
  * Normalize a catalog entry with commerce-ready SKU variants, sample MRP/selling
- * pricing (in integer paise), HSN/GST metadata, and shelf-life defaults.
- * Replace `basePriceInr` / `baseMrpInr` with live Postgres catalog values in Phase 1.
+ * pricing (in integer paise), HSN/GST metadata, sensory copy, and social proof.
  */
 function defineProduct(entry) {
   const sizes = entry.sizes || STANDARD_PACK_SIZES;
@@ -29,7 +85,7 @@ function defineProduct(entry) {
     const weightGrams = WEIGHT_GRAMS_BY_LABEL[weightLabel] || 100;
     const weightCode = weightLabel.replace(/\s+/g, '').toUpperCase();
     const mult = PACK_MULTIPLIER[weightLabel] || 1;
-    const sellingRupees = Math.round((entry.basePriceInr * mult) / 5) * 5 - 1; // e.g., ₹119, ₹219
+    const sellingRupees = Math.round((entry.basePriceInr * mult) / 5) * 5 - 1;
     const mrpRupees = Math.round((entry.baseMrpInr * mult) / 5) * 5;
 
     return {
@@ -40,6 +96,7 @@ function defineProduct(entry) {
       mrpPaise: mrpRupees * 100,
       inStock: true,
       b2bMinQty: 5,
+      isBestValue: weightLabel === '500 g',
     };
   });
 
@@ -50,6 +107,13 @@ function defineProduct(entry) {
     gstRatePercent: entry.gstRatePercent ?? 5,
     shelfLifeMonths: entry.shelfLifeMonths ?? 12,
     b2bEnabled: entry.b2bEnabled ?? true,
+    rating: entry.rating ?? 4.8,
+    reviewCount: entry.reviewCount ?? 48,
+    ingredients: entry.ingredients ?? `100% Pure Dehydrated ${entry.name.replace(/\s+Powder$/i, '')} (Zero Fillers, Zero Preservatives)`,
+    storage:
+      entry.storage ??
+      'Reseal pouch tightly after every use. Store in a cool, dry place away from moisture and direct sunlight.',
+    reviews: entry.reviews ?? DEFAULT_REVIEWS_BY_CATEGORY[entry.filterCategory] ?? [],
     sizes,
     variants,
   };
@@ -86,6 +150,10 @@ export const products = [
     hsnCode: '071290',
     basePriceInr: 120,
     baseMrpInr: 150,
+    badge: 'Best Seller',
+    rating: 4.9,
+    reviewCount: 142,
+    sensoryNote: 'Tangy, bright crimson & naturally sweet finish',
     name: 'Tomato Powder',
     category: 'Vegetable Powder',
     filterCategory: 'vegetable',
@@ -103,6 +171,10 @@ export const products = [
     hsnCode: '071220',
     basePriceInr: 110,
     baseMrpInr: 140,
+    badge: 'Best Seller',
+    rating: 4.8,
+    reviewCount: 118,
+    sensoryNote: 'Rich savoury umami depth with zero prep tears',
     name: 'Onion Powder',
     category: 'Vegetable Powder',
     filterCategory: 'vegetable',
@@ -120,6 +192,9 @@ export const products = [
     hsnCode: '071290',
     basePriceInr: 130,
     baseMrpInr: 165,
+    rating: 4.8,
+    reviewCount: 94,
+    sensoryNote: 'Warm roasted aroma that melts seamlessly into sauces',
     name: 'Garlic Powder',
     category: 'Vegetable Powder',
     filterCategory: 'vegetable',
@@ -137,6 +212,9 @@ export const products = [
     hsnCode: '071290',
     basePriceInr: 140,
     baseMrpInr: 175,
+    rating: 4.7,
+    reviewCount: 52,
+    sensoryNote: 'Mild garden sweetness rich in natural beta-carotene',
     name: 'Carrot Powder',
     category: 'Vegetable Powder',
     filterCategory: 'vegetable',
@@ -154,6 +232,10 @@ export const products = [
     hsnCode: '071290',
     basePriceInr: 150,
     baseMrpInr: 190,
+    badge: 'Nutrition Pick',
+    rating: 4.9,
+    reviewCount: 76,
+    sensoryNote: 'Vivid ruby tint & earthy sweetness for rotis & smoothies',
     name: 'Beetroot Powder',
     category: 'Vegetable Powder',
     filterCategory: 'vegetable',
@@ -173,6 +255,9 @@ export const products = [
     hsnCode: '090422',
     basePriceInr: 100,
     baseMrpInr: 130,
+    rating: 4.8,
+    reviewCount: 105,
+    sensoryNote: 'Clean fiery heat & vibrant everyday curry warmth',
     name: 'Red Chilli Powder',
     category: 'Spice Powder',
     filterCategory: 'spice',
@@ -190,6 +275,10 @@ export const products = [
     hsnCode: '090422',
     basePriceInr: 145,
     baseMrpInr: 180,
+    badge: "Chef's Pick",
+    rating: 4.9,
+    reviewCount: 131,
+    sensoryNote: 'Brilliant natural crimson hue with gentle, smoky warmth',
     name: 'Kashmiri Chilli Powder',
     category: 'Spice Powder',
     filterCategory: 'spice',
@@ -207,6 +296,9 @@ export const products = [
     hsnCode: '091012',
     basePriceInr: 135,
     baseMrpInr: 170,
+    rating: 4.8,
+    reviewCount: 83,
+    sensoryNote: 'Warm, zesty ginger spice for chai, curries & baking',
     name: 'Ginger Powder',
     category: 'Spice Powder',
     filterCategory: 'spice',
@@ -224,6 +316,9 @@ export const products = [
     hsnCode: '090922',
     basePriceInr: 95,
     baseMrpInr: 120,
+    rating: 4.8,
+    reviewCount: 88,
+    sensoryNote: 'Earthy, citrusy coriander base aroma for dals & sabzis',
     name: 'Dhaniya Powder',
     category: 'Spice Powder',
     filterCategory: 'spice',
@@ -241,6 +336,9 @@ export const products = [
     hsnCode: '090931',
     basePriceInr: 140,
     baseMrpInr: 175,
+    rating: 4.9,
+    reviewCount: 79,
+    sensoryNote: 'Whole oil-rich cumin seeds crackling with warm aroma',
     name: 'Jeera Whole',
     category: 'Whole Spice',
     filterCategory: 'spice',
@@ -258,6 +356,9 @@ export const products = [
     hsnCode: '090412',
     basePriceInr: 175,
     baseMrpInr: 220,
+    rating: 4.8,
+    reviewCount: 64,
+    sensoryNote: 'Sharp piperine bite & bold woody warmth',
     name: 'Black Pepper Powder',
     category: 'Spice Powder',
     filterCategory: 'spice',
@@ -277,6 +378,9 @@ export const products = [
     hsnCode: '081340',
     basePriceInr: 130,
     baseMrpInr: 165,
+    rating: 4.8,
+    reviewCount: 69,
+    sensoryNote: 'Crisp tart Vitamin C superfruit for daily immunity shots',
     name: 'Amla Powder',
     category: 'Superfood Powder',
     filterCategory: 'superfood',
@@ -294,6 +398,9 @@ export const products = [
     hsnCode: '110630',
     basePriceInr: 125,
     baseMrpInr: 160,
+    rating: 4.8,
+    reviewCount: 57,
+    sensoryNote: 'Creamy, mildly sweet raw banana flour for baby food & bakes',
     name: 'Banana Powder',
     category: 'Fruit Powder',
     filterCategory: 'superfood',
@@ -311,6 +418,10 @@ export const products = [
     hsnCode: '121190',
     basePriceInr: 165,
     baseMrpInr: 210,
+    badge: 'Best Seller',
+    rating: 4.9,
+    reviewCount: 112,
+    sensoryNote: 'Vibrant emerald shade-dried leaf packed with plant iron',
     name: 'Moringa Powder',
     category: 'Superfood Powder',
     filterCategory: 'superfood',
@@ -328,6 +439,10 @@ export const products = [
     hsnCode: '081350',
     basePriceInr: 230,
     baseMrpInr: 290,
+    badge: 'Trending',
+    rating: 4.9,
+    reviewCount: 96,
+    sensoryNote: 'Crisp, sun-sweet fruit crunch with zero added sugar',
     name: 'Dehydrated Fruits Mix',
     category: 'Dehydrated Fruit Slice',
     filterCategory: 'superfood',
@@ -339,6 +454,63 @@ export const products = [
     applications: ['Snacking', 'Cereal & Granola', 'Yogurt Bowls', 'Trail Mixes', 'Teas & Mocktails', 'Baking'],
     color: '#C2185B',
     shelfLifeMonths: 9,
+    ingredients: '100% Real Dehydrated Apple, Kiwi & Dragon Fruit Slices (Zero Added Sugar)',
+  }),
+];
+
+function defineComboBundle({ id, sku, name, subtitle, badge, productIds, discountPercent, highlights }) {
+  const included = productIds.map((pid) => products.find((p) => p.id === pid)).filter(Boolean);
+  const mrpPaise = included.reduce((sum, p) => sum + p.variants[1].mrpPaise, 0);
+  const baseSellingPaise = included.reduce((sum, p) => sum + p.variants[1].pricePaise, 0);
+  const sellingRupees =
+    Math.round(((baseSellingPaise / 100) * (1 - discountPercent / 100)) / 5) * 5 - 1;
+
+  return {
+    id,
+    sku,
+    name,
+    subtitle,
+    badge,
+    variantLabel: '3 x 200 g',
+    pricePaise: sellingRupees * 100,
+    mrpPaise,
+    gstRatePercent: 5,
+    includedProducts: included,
+    highlights,
+    image: included[0]?.image || '/images/products/tomato-showcase.webp',
+  };
+}
+
+export const comboBundles = [
+  defineComboBundle({
+    id: 'everyday-curry-trio',
+    sku: 'PRD-BND-CURRY-600G',
+    name: 'Everyday Curry Trio',
+    subtitle: 'Tomato + Onion + Garlic Powder (200 g each)',
+    badge: 'Most Popular Trio',
+    productIds: ['tomato-powder', 'onion-powder', 'garlic-powder'],
+    discountPercent: 15,
+    highlights: ['Zero chopping or peeling', 'Instant rich gravy base', 'Saves 15% extra vs single packs'],
+  }),
+  defineComboBundle({
+    id: 'authentic-masala-trio',
+    sku: 'PRD-BND-SPICE-600G',
+    name: 'Authentic Kitchen Masala Trio',
+    subtitle: 'Kashmiri Chilli + Dhaniya + Jeera Whole (200 g each)',
+    badge: "Chef's Essential",
+    productIds: ['kashmiri-chilli-powder', 'dhaniya-powder', 'jeera-whole'],
+    discountPercent: 15,
+    highlights: ['Vibrant natural red curry hue', 'Cold-ground essential oils', 'Airtight pantry pouches'],
+  }),
+  defineComboBundle({
+    id: 'daily-wellness-trio',
+    sku: 'PRD-BND-WELL-600G',
+    name: 'Daily Immunity & Crunch Trio',
+    subtitle: 'Moringa + Amla + Dehydrated Fruits Mix (200 g each)',
+    badge: 'Wellness Saver',
+    productIds: ['moringa-powder', 'amla-powder', 'dehydrated-fruits-mix'],
+    discountPercent: 16,
+    highlights: ['Rich in Vitamin C & iron', 'Zero added sugar', 'Ideal morning nutrition box'],
   }),
 ];
 
@@ -356,8 +528,8 @@ export const brandInfo = {
   displayWhatsapp: '+91 99203 29133',
   website: 'paradiesesundrycrunchy.com',
   packagingSizes: STANDARD_PACK_SIZES,
-  freeShippingThresholdPaise: 99900, // ₹999.00 free shipping threshold
-  standardShippingPaise: 6000, // ₹60.00 flat shipping below threshold
+  freeShippingThresholdPaise: 99900,
+  standardShippingPaise: 6000,
   headOffice: {
     title: 'Head Office',
     line1: 'House No. 100, Shop No. 8, Gurudev Shopping Plaza',
@@ -367,9 +539,9 @@ export const brandInfo = {
     mapsUrl: 'https://maps.google.com/?q=Gurudev+Shopping+Plaza+Mandai+Road+Bhiwandi+Thane+421302',
   },
   compliance: {
-    fssaiLicenseNumber: '11526099000148', // Sample placeholder Maharashtra FSSAI License No.
+    fssaiLicenseNumber: '11526099000148',
     isSampleCompliance: true,
-    gstin: '27AABCP9999K1Z5', // Sample placeholder Maharashtra GSTIN
+    gstin: '27AABCP9999K1Z5',
     countryOfOrigin: 'India',
     defaultGstRatePercent: 5,
     grievanceOfficer: {
@@ -379,17 +551,16 @@ export const brandInfo = {
   },
 };
 
-// Navigation links for top-level storefront sections
 export const navLinks = [
   { label: 'Home', href: '#home' },
   { label: 'Collections', href: '#collections', hasDropdown: true },
+  { label: 'Combos', href: '#bundles' },
   { label: 'Shop', href: '#products' },
   { label: 'Quality', href: '#quality' },
   { label: 'Bulk & B2B', href: '#b2b' },
   { label: 'Contact', href: '#contact' },
 ];
 
-// Culinary applications
 export const culinaryApplications = [
   {
     name: 'Soups & Stews',

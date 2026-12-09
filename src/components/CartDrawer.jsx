@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -10,16 +10,17 @@ import {
   MessageCircle,
   CheckCircle2,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useLenis } from 'lenis/react';
 import { useCart } from '../context/cartStore';
-import { brandInfo } from '../data/products';
+import { brandInfo, products } from '../data/products';
 import { formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
 
 export default function CartDrawer({ open, onClose }) {
   const lenis = useLenis();
-  const { items, itemCount, summary, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, itemCount, summary, addItem, updateQuantity, removeItem, clearCart } = useCart();
   const [pincode, setPincode] = useState('');
   const [pincodeMessage, setPincodeMessage] = useState(null);
 
@@ -43,6 +44,14 @@ export default function CartDrawer({ open, onClose }) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose, lenis]);
+
+  // Contextual Goal-Gradient upsells: suggest low-cost essentials not already in cart
+  const smartAddOns = useMemo(() => {
+    const existingIds = new Set(items.map((i) => i.productId));
+    return products
+      .filter((p) => !existingIds.has(p.id) && p.variants[0].pricePaise <= 16000)
+      .slice(0, 3);
+  }, [items]);
 
   if (typeof document === 'undefined') return null;
 
@@ -73,7 +82,10 @@ export default function CartDrawer({ open, onClose }) {
 
   const handleOrderViaWhatsApp = () => {
     const lines = items.map(
-      (i) => `• ${i.name} (${i.variantLabel}) x ${i.quantity} — ${formatInr((i.unitPricePaise || 0) * i.quantity)}`
+      (i) =>
+        `• ${i.name} (${i.variantLabel}) x ${i.quantity} — ${formatInr(
+          (i.unitPricePaise || 0) * i.quantity
+        )}`
     );
     const pinLine = pincodeMessage?.ok ? `\nDelivery PIN: ${pincode}` : '';
     const msg = encodeURIComponent(
@@ -133,7 +145,7 @@ export default function CartDrawer({ open, onClose }) {
           </button>
         </div>
 
-        {/* Free Shipping Bar */}
+        {/* Free Shipping Bar (Goal-Gradient Effect) */}
         <div className="px-5 py-3 bg-cream/60 border-b border-cream shrink-0">
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="inline-flex items-center gap-1.5 font-medium text-dark/85">
@@ -158,10 +170,10 @@ export default function CartDrawer({ open, onClose }) {
           </div>
         </div>
 
-        {/* Cart Items */}
+        {/* Cart Items + Smart Pantry Cross-Sells */}
         <div data-lenis-prevent className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           {items.length === 0 ? (
-            <div className="text-center py-14 px-4">
+            <div className="text-center py-10 px-4">
               <div className="w-14 h-14 mx-auto rounded-full bg-cream flex items-center justify-center text-forest/60 mb-3">
                 <ShoppingBag size={24} />
               </div>
@@ -237,12 +249,63 @@ export default function CartDrawer({ open, onClose }) {
               </div>
             ))
           )}
+
+          {/* Contextual Goal-Gradient Cross-Sell Strip */}
+          {remainingForFreeShipping > 0 && smartAddOns.length > 0 && (
+            <div className="pt-4 mt-2 border-t border-cream">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-leaf mb-2.5">
+                <Sparkles size={13} />
+                <span>Complete Your Pantry</span>
+              </div>
+              <div className="space-y-2">
+                {smartAddOns.map((prod) => {
+                  const baseVar = prod.variants[0];
+                  return (
+                    <div
+                      key={prod.id}
+                      className="flex items-center gap-2.5 p-2 rounded-xl bg-cream/55 border border-forest/10"
+                    >
+                      <img
+                        src={prod.image}
+                        alt={prod.name}
+                        className="w-11 h-10 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-semibold text-dark truncate">{prod.name}</div>
+                        <div className="text-[11px] text-forest font-bold">
+                          {formatInr(baseVar.pricePaise)}{' '}
+                          <span className="text-muted font-normal">/ {baseVar.weightLabel}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addItem({
+                            productId: prod.id,
+                            sku: baseVar.sku,
+                            name: prod.name,
+                            variantLabel: baseVar.weightLabel,
+                            quantity: 1,
+                            unitPricePaise: baseVar.pricePaise,
+                            gstRatePercent: prod.gstRatePercent,
+                            image: prod.image,
+                          })
+                        }
+                        className="rounded-full bg-forest hover:bg-forest-deep text-cream px-3 py-1.5 text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Cart Footer Summary & Pincode Check */}
         {items.length > 0 && (
           <div className="border-t border-cream bg-ivory px-5 py-4 shrink-0 space-y-3.5">
-            {/* Pincode Checker */}
             <form onSubmit={handleCheckPincode} className="flex gap-2">
               <input
                 type="text"
@@ -272,7 +335,6 @@ export default function CartDrawer({ open, onClose }) {
               </p>
             )}
 
-            {/* Totals Breakdown */}
             <div className="space-y-1.5 text-xs border-t border-cream pt-3">
               <div className="flex justify-between text-muted">
                 <span>Subtotal (incl. 5% GST of {formatInr(summary.totalGstPaise)})</span>

@@ -57,7 +57,7 @@ export const indianGstinSchema = z
     'Enter a valid 15-character GSTIN.'
   );
 
-export const packSizeSchema = z.enum(['100 g', '200 g', '500 g', '1 kg']);
+export const packSizeSchema = z.enum(['100 g', '200 g', '500 g', '1 kg', '3 x 200 g']);
 
 export const cartItemSchema = z.object({
   productId: z.string().trim().min(1).max(80),
