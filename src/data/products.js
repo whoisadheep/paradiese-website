@@ -552,13 +552,13 @@ export const brandInfo = {
 };
 
 export const navLinks = [
-  { label: 'Home', href: '#home' },
-  { label: 'Collections', href: '#collections', hasDropdown: true },
-  { label: 'Combos', href: '#bundles' },
-  { label: 'Shop', href: '#products' },
-  { label: 'Quality', href: '#quality' },
-  { label: 'Bulk & B2B', href: '#b2b' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'All Products', href: '/shop' },
+  { label: 'Vegetables', href: '/collections/vegetable' },
+  { label: 'Spices', href: '/collections/spice' },
+  { label: 'Superfoods', href: '/collections/superfood' },
+  { label: 'Combos', href: '/combos' },
+  { label: 'Our Story', href: '/about' },
+  { label: 'Contact', href: '/contact' },
 ];
 
 export const culinaryApplications = [

@@ -1,5 +1,5 @@
 import { MapPin, Phone, Mail, ShieldCheck } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
 import { brandInfo, products, navLinks } from '../data/products';
 
@@ -7,30 +7,13 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 export default function Footer() {
   const lenis = useLenis();
-  const location = useLocation();
-  const navigate = useNavigate();
 
-  function handleSmoothScroll(e, href) {
+  function handleBackToTop(e) {
     e.preventDefault();
-    if (location.pathname !== '/') {
-      navigate(href === '#home' ? '/' : `/${href}`);
-      return;
-    }
-    if (href === '#home') {
-      if (lenis) {
-        lenis.scrollTo(0, { duration: 1.4 });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      return;
-    }
-    const target = document.querySelector(href);
-    if (target) {
-      if (lenis) {
-        lenis.scrollTo(target, { offset: -96, duration: 1.2 });
-      } else {
-        target.scrollIntoView({ behavior: 'smooth' });
-      }
+    if (lenis) {
+      lenis.scrollTo(0, { duration: 1.4 });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
@@ -43,11 +26,10 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-8 lg:gap-10 pb-10 sm:pb-12 border-b border-cream/10">
           {/* Col 1 — Brand & Regulatory Compliance */}
           <div className="md:col-span-4 lg:col-span-3 flex flex-col items-start">
-            <a
-              href="#home"
-              onClick={(e) => handleSmoothScroll(e, '#home')}
+            <Link
+              to="/"
               className="inline-block group mb-4"
-              aria-label="Paradiese — return to top"
+              aria-label="Paradiese — Home"
             >
               <img
                 src="/images/brand-logo-hi-res.webp"
@@ -56,7 +38,7 @@ export default function Footer() {
                 width={130}
                 height={52}
               />
-            </a>
+            </Link>
 
             <p className="font-serif italic text-gold text-sm tracking-wide mb-3">
               “Taste Never Ends”
@@ -118,17 +100,32 @@ export default function Footer() {
               Explore
             </h4>
             <ul className="flex flex-col gap-2.5" role="list">
+              <li>
+                <Link
+                  to="/"
+                  className="text-cream/70 hover:text-cream text-xs sm:text-sm transition-colors inline-block hover:translate-x-0.5 duration-200"
+                >
+                  Home
+                </Link>
+              </li>
               {navLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={link.href}
-                    onClick={(e) => handleSmoothScroll(e, link.href)}
+                  <Link
+                    to={link.href}
                     className="text-cream/70 hover:text-cream text-xs sm:text-sm transition-colors inline-block hover:translate-x-0.5 duration-200"
                   >
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
+              <li>
+                <Link
+                  to="/wholesale"
+                  className="text-cream/70 hover:text-cream text-xs sm:text-sm transition-colors inline-block hover:translate-x-0.5 duration-200"
+                >
+                  Wholesale & B2B
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -163,8 +160,8 @@ export default function Footer() {
             <span className="italic font-serif text-cream/60">Taste Never Ends</span>
             <span>•</span>
             <a
-              href="#home"
-              onClick={(e) => handleSmoothScroll(e, '#home')}
+              href="#top"
+              onClick={handleBackToTop}
               className="hover:text-cream transition-colors"
             >
               Back to top ↑

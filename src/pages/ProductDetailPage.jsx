@@ -569,7 +569,7 @@ function ProductDetailContent({ slug, onOpenCart }) {
               Pairs Well With
             </h2>
             <Link
-              to="/#products"
+              to="/shop"
               className="text-xs sm:text-sm font-semibold text-forest underline underline-offset-4"
             >
               Browse all {products.length} products →

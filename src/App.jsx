@@ -1,6 +1,6 @@
-import { Suspense, lazy, useState } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { ReactLenis } from 'lenis/react';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ReactLenis, useLenis } from 'lenis/react';
 import { CartProvider } from './context/CartContext';
 import LoadingScreen from './components/LoadingScreen';
 import Navbar from './components/Navbar';
@@ -9,10 +9,29 @@ import Footer from './components/Footer';
 import BackToTop from './components/BackToTop';
 import HomePage from './pages/HomePage';
 
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const CombosPage = lazy(() => import('./pages/CombosPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const WholesalePage = lazy(() => import('./pages/WholesalePage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 
+function ScrollToTopOnRoute() {
+  const { pathname } = useLocation();
+  const lenis = useLenis();
+
+  useEffect(() => {
+    if (lenis) {
+      lenis.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, lenis]);
+
+  return null;
+}
+
 export default function App() {
-  const [activeCategory, setActiveCategory] = useState('all');
   const [cartOpen, setCartOpen] = useState(false);
 
   return (
@@ -29,40 +48,29 @@ export default function App() {
             infinite: false,
           }}
         >
-          <div className="min-h-screen bg-ivory">
+          <ScrollToTopOnRoute />
+          <div className="min-h-screen bg-ivory flex flex-col">
             <LoadingScreen />
-            <Navbar
-              onSelectCategory={setActiveCategory}
-              onOpenCart={() => setCartOpen(true)}
-            />
+            <Navbar onOpenCart={() => setCartOpen(true)} />
 
-            <main>
+            <main className="flex-1">
               <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
                 <Routes>
+                  <Route path="/" element={<HomePage onOpenCart={() => setCartOpen(true)} />} />
+                  <Route path="/shop" element={<ShopPage />} />
+                  <Route path="/collections/:category" element={<ShopPage />} />
                   <Route
-                    path="/"
-                    element={
-                      <HomePage
-                        activeCategory={activeCategory}
-                        onSelectCategory={setActiveCategory}
-                        onOpenCart={() => setCartOpen(true)}
-                      />
-                    }
+                    path="/combos"
+                    element={<CombosPage onOpenCart={() => setCartOpen(true)} />}
                   />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/wholesale" element={<WholesalePage />} />
+                  <Route path="/contact" element={<ContactPage />} />
                   <Route
                     path="/products/:slug"
                     element={<ProductDetailPage onOpenCart={() => setCartOpen(true)} />}
                   />
-                  <Route
-                    path="*"
-                    element={
-                      <HomePage
-                        activeCategory={activeCategory}
-                        onSelectCategory={setActiveCategory}
-                        onOpenCart={() => setCartOpen(true)}
-                      />
-                    }
-                  />
+                  <Route path="*" element={<HomePage onOpenCart={() => setCartOpen(true)} />} />
                 </Routes>
               </Suspense>
             </main>

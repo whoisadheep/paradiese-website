@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Leaf,
   Menu,
@@ -11,69 +11,27 @@ import {
   Mail,
   ShoppingBag,
   Search,
-  ChevronDown,
   ShieldCheck,
   Truck,
 } from 'lucide-react';
 import { useLenis } from 'lenis/react';
-import { navLinks, brandInfo, products, productCategories } from '../data/products';
+import { navLinks, brandInfo, products } from '../data/products';
 import { useScrollPosition } from '../hooks/useScrollReveal';
 import { useCart } from '../context/cartStore';
 import { formatInr } from '../lib/commerce/money';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 
-export default function Navbar({ onSelectCategory, onOpenCart }) {
+export default function Navbar({ onOpenCart }) {
   const lenis = useLenis();
-  const location = useLocation();
   const navigate = useNavigate();
   const scrolled = useScrollPosition();
   const { itemCount } = useCart();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSection, setActiveSection] = useState('home');
 
   const searchInputRef = useRef(null);
-  const dropdownRef = useRef(null);
-
-  // Track active section on scroll while on HomePage
-  useEffect(() => {
-    if (location.pathname !== '/') {
-      return undefined;
-    }
-
-    const handleScrollSpy = () => {
-      const sections = [
-        'home',
-        'collections',
-        'bundles',
-        'products',
-        'story',
-        'quality',
-        'b2b',
-        'contact',
-      ];
-      const scrollPos = window.scrollY + 140;
-
-      for (const section of sections) {
-        const el = document.getElementById(section);
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPos >= top && scrollPos < top + height) {
-            setActiveSection(section);
-            break;
-          }
-        }
-      }
-    };
-
-    handleScrollSpy();
-    window.addEventListener('scroll', handleScrollSpy, { passive: true });
-    return () => window.removeEventListener('scroll', handleScrollSpy);
-  }, [location.pathname]);
 
   useEffect(() => {
     if (mobileOpen || searchOpen) {
@@ -96,74 +54,12 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setSearchOpen(false);
-        setCollectionsOpen(false);
         setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [searchOpen]);
-
-  useEffect(() => {
-    if (!collectionsOpen) return undefined;
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setCollectionsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [collectionsOpen]);
-
-  const scrollToTarget = useCallback(
-    (href) => {
-      setMobileOpen(false);
-      setCollectionsOpen(false);
-      document.body.style.overflow = '';
-      lenis?.start();
-
-      if (location.pathname !== '/') {
-        navigate(href === '#home' ? '/' : `/${href}`);
-        return;
-      }
-
-      setTimeout(() => {
-        if (href === '#home') {
-          if (lenis) {
-            lenis.scrollTo(0, { duration: 1.2 });
-          } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-          return;
-        }
-        const target = document.querySelector(href);
-        if (target) {
-          if (lenis) {
-            lenis.scrollTo(target, { offset: -96, duration: 1.2 });
-          } else {
-            target.scrollIntoView({ behavior: 'smooth' });
-          }
-        }
-      }, 80);
-    },
-    [lenis, location.pathname, navigate]
-  );
-
-  const handleNavClick = useCallback(
-    (e, href) => {
-      e.preventDefault();
-      scrollToTarget(href);
-    },
-    [scrollToTarget]
-  );
-
-  const handleCategoryJump = useCallback(
-    (categoryId) => {
-      onSelectCategory?.(categoryId);
-      scrollToTarget('#products');
-    },
-    [onSelectCategory, scrollToTarget]
-  );
 
   const searchResults = useMemo(() => {
     const clean = sanitizePlainText(searchQuery, 60).toLowerCase();
@@ -178,26 +74,19 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
       .slice(0, 8);
   }, [searchQuery]);
 
-  const collectionCategories = useMemo(
-    () => productCategories.filter((cat) => cat.id !== 'all'),
-    []
-  );
-
-  const currentActiveSection = location.pathname !== '/' ? 'products' : activeSection;
-
   return (
     <>
       <header
         className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ease-out ${
           scrolled
             ? 'navbar-scrolled'
-            : 'bg-ivory/90 backdrop-blur-md border-b border-cream/80'
+            : 'bg-ivory/95 backdrop-blur-md border-b border-cream/80'
         }`}
         role="banner"
       >
         {/* Top Storefront Utility Strip */}
         <div className="bg-forest-deep text-cream/90 text-[10px] sm:text-[11px] py-1.5 px-3 border-b border-forest-light/40">
-          <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+          <div className="mx-auto max-w-[1500px] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 truncate">
               <Truck size={12} className="text-gold shrink-0" />
               <span className="truncate font-medium">
@@ -214,24 +103,22 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
                 FSSAI Lic: {brandInfo.compliance.fssaiLicenseNumber}
               </span>
               <span>•</span>
-              <a
-                href="#b2b"
-                onClick={(e) => handleNavClick(e, '#b2b')}
+              <Link
+                to="/wholesale"
                 className="hover:text-gold transition-colors font-medium"
               >
                 Wholesale & Bulk Supply →
-              </a>
+              </Link>
             </div>
           </div>
         </div>
 
-        {/* Main Storefront Navbar */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-4">
-          <a
-            href="#home"
-            onClick={(e) => handleNavClick(e, '#home')}
+        {/* Main Storefront Multi-Page Navbar */}
+        <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-4">
+          <Link
+            to="/"
             className="flex items-center gap-2.5 group shrink-0"
-            aria-label="Paradiese Sundry Crunchy — Taste Never Ends"
+            aria-label="Paradiese Sundry Crunchy — Home"
           >
             <img
               src="/images/brand-logo-hi-res.webp"
@@ -240,115 +127,40 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
               width={120}
               height={48}
             />
-          </a>
+          </Link>
 
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-4 lg:gap-6">
-            <ul className="flex items-center gap-4 lg:gap-6" role="list">
-              {navLinks.map((link) => {
-                const targetId = link.href.replace('#', '');
-                const isActive = currentActiveSection === targetId;
-
-                if (link.hasDropdown) {
-                  return (
-                    <li key={link.href} className="relative" ref={dropdownRef}>
-                      <button
-                        type="button"
-                        onClick={() => setCollectionsOpen((prev) => !prev)}
-                        aria-expanded={collectionsOpen}
-                        className={`relative inline-flex items-center gap-1 font-sans text-sm font-medium transition-colors duration-200 py-1 cursor-pointer ${
-                          isActive || collectionsOpen
-                            ? 'text-forest font-semibold'
-                            : 'text-dark/75 hover:text-forest'
-                        }`}
-                      >
-                        <span>{link.label}</span>
-                        <ChevronDown
-                          size={14}
-                          className={`transition-transform duration-200 ${
-                            collectionsOpen ? 'rotate-180 text-forest' : ''
-                          }`}
-                        />
+          {/* Desktop 1st-Level Category & Page Navigation (Baymard Best Practice) */}
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center">
+            <ul className="flex items-center gap-5 xl:gap-7" role="list">
+              {navLinks.map((link) => (
+                <li key={link.href}>
+                  <NavLink
+                    to={link.href}
+                    className={({ isActive }) =>
+                      `relative font-sans text-[13px] xl:text-sm font-medium transition-colors duration-200 py-1 whitespace-nowrap ${
+                        isActive ? 'text-forest font-semibold' : 'text-dark/75 hover:text-forest'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {link.label}
                         {isActive && (
                           <span
                             className="absolute left-0 -bottom-1 w-full h-[2px] bg-gold rounded-full"
                             aria-hidden="true"
                           />
                         )}
-                      </button>
-
-                      {collectionsOpen && (
-                        <div className="absolute left-0 top-full mt-3 w-80 rounded-2xl bg-ivory border border-forest/10 shadow-xl p-3 z-50 animate-fade-in">
-                          <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-leaf">
-                            Shop by Category
-                          </div>
-                          <div className="flex flex-col gap-1 mt-1">
-                            {collectionCategories.map((cat) => {
-                              const count = products.filter(
-                                (p) => p.filterCategory === cat.id
-                              ).length;
-                              return (
-                                <button
-                                  key={cat.id}
-                                  type="button"
-                                  onClick={() => handleCategoryJump(cat.id)}
-                                  className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-cream/80 transition-colors flex items-start justify-between gap-2 group cursor-pointer"
-                                >
-                                  <div>
-                                    <div className="text-sm font-semibold text-dark group-hover:text-forest">
-                                      {cat.label}
-                                    </div>
-                                    <p className="text-[11px] text-muted line-clamp-1 mt-0.5">
-                                      {cat.description}
-                                    </p>
-                                  </div>
-                                  <span className="text-[11px] font-semibold bg-forest/10 text-forest px-2 py-0.5 rounded-full shrink-0">
-                                    {count}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <div className="mt-2 pt-2 border-t border-cream">
-                            <button
-                              type="button"
-                              onClick={() => handleCategoryJump('all')}
-                              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-forest hover:bg-forest hover:text-cream transition-colors cursor-pointer"
-                            >
-                              <span>Browse All {products.length} Pantry Essentials</span>
-                              <ArrowRight size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                }
-
-                return (
-                  <li key={link.href}>
-                    <a
-                      href={link.href}
-                      onClick={(e) => handleNavClick(e, link.href)}
-                      className={`relative font-sans text-sm font-medium transition-colors duration-200 py-1 ${
-                        isActive ? 'text-forest font-semibold' : 'text-dark/75 hover:text-forest'
-                      }`}
-                    >
-                      {link.label}
-                      {isActive && (
-                        <span
-                          className="absolute left-0 -bottom-1 w-full h-[2px] bg-gold rounded-full"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </a>
-                  </li>
-                );
-              })}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
             </ul>
           </nav>
 
           {/* Right E-Commerce Utility Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -375,18 +187,17 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
               </span>
             </button>
 
-            <a
-              href="#b2b"
-              onClick={(e) => handleNavClick(e, '#b2b')}
-              className="hidden lg:inline-flex items-center gap-1.5 bg-forest text-cream rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 hover:bg-forest-deep active:scale-95 shadow-xs"
+            <NavLink
+              to="/wholesale"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-forest text-cream rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 hover:bg-forest-deep active:scale-95 shadow-xs whitespace-nowrap"
             >
               <Leaf size={13} className="text-gold" strokeWidth={2.2} />
-              Bulk Quote
-            </a>
+              Wholesale
+            </NavLink>
 
             <button
               type="button"
-              className="md:hidden flex items-center justify-center w-10 h-10 rounded-xl text-forest hover:bg-forest/5 active:bg-forest/10 transition-colors cursor-pointer touch-manipulation"
+              className="lg:hidden flex items-center justify-center w-10 h-10 rounded-xl text-forest hover:bg-forest/5 active:bg-forest/10 transition-colors cursor-pointer touch-manipulation"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
@@ -480,37 +291,34 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
           document.body
         )}
 
-      {/* Mobile Drawer Rendered via Portal */}
+      {/* Mobile & Tablet Drawer Rendered via Portal */}
       {typeof document !== 'undefined' &&
+        mobileOpen &&
         createPortal(
           <div
-            className={`fixed inset-0 z-[100] md:hidden transition-all duration-300 ${
-              mobileOpen
-                ? 'opacity-100 pointer-events-auto visible'
-                : 'opacity-0 pointer-events-none invisible'
-            }`}
+            className="fixed inset-0 z-[100] lg:hidden transition-all duration-300 opacity-100 pointer-events-auto visible"
             aria-hidden={!mobileOpen}
           >
             <div
-              className="absolute inset-0 bg-forest-deep/60 backdrop-blur-xs transition-opacity duration-300"
+              className="absolute inset-0 bg-forest-deep/60 backdrop-blur-xs"
               onClick={() => setMobileOpen(false)}
               aria-label="Close menu backdrop"
             />
 
             <div
-              className={`absolute top-0 right-0 h-[100dvh] w-[86%] max-w-sm bg-ivory shadow-2xl transition-transform duration-300 ease-out flex flex-col z-[101] ${
-                mobileOpen ? 'translate-x-0' : 'translate-x-full'
-              }`}
+              className="absolute top-0 right-0 h-[100dvh] w-[86%] max-w-sm bg-ivory shadow-2xl flex flex-col z-[101]"
               role="dialog"
               aria-modal="true"
               aria-label="Mobile Navigation"
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-cream shrink-0 bg-ivory">
-                <img
-                  src="/images/brand-logo-hi-res.webp"
-                  alt="Paradiese"
-                  className="h-10 w-auto object-contain"
-                />
+                <Link to="/" onClick={() => setMobileOpen(false)}>
+                  <img
+                    src="/images/brand-logo-hi-res.webp"
+                    alt="Paradiese"
+                    className="h-10 w-auto object-contain"
+                  />
+                </Link>
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
@@ -526,52 +334,62 @@ export default function Navbar({ onSelectCategory, onOpenCart }) {
                 className="flex-1 px-4 py-5 overflow-y-auto overscroll-contain"
               >
                 <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted/70 px-3 mb-2">
-                  Storefront
+                  Explore Pages
                 </div>
 
                 <ul className="flex flex-col gap-1" role="list">
-                  {navLinks.map((link) => {
-                    const targetId = link.href.replace('#', '');
-                    const isActive = currentActiveSection === targetId;
-
-                    return (
-                      <li key={link.href}>
-                        <a
-                          href={link.href}
-                          onClick={(e) => handleNavClick(e, link.href)}
-                          className={`flex items-center justify-between py-3 px-3.5 rounded-xl text-base font-medium transition-all ${
+                  <li>
+                    <NavLink
+                      to="/"
+                      end
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center justify-between py-3 px-3.5 rounded-xl text-base font-medium transition-all ${
+                          isActive
+                            ? 'bg-forest/8 text-forest font-semibold border-l-4 border-gold shadow-2xs'
+                            : 'text-dark/85 hover:bg-cream hover:text-dark'
+                        }`
+                      }
+                    >
+                      <span>Home</span>
+                      <ArrowRight size={16} />
+                    </NavLink>
+                  </li>
+                  {navLinks.map((link) => (
+                    <li key={link.href}>
+                      <NavLink
+                        to={link.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center justify-between py-3 px-3.5 rounded-xl text-base font-medium transition-all ${
                             isActive
                               ? 'bg-forest/8 text-forest font-semibold border-l-4 border-gold shadow-2xs'
                               : 'text-dark/85 hover:bg-cream hover:text-dark'
-                          }`}
-                        >
-                          <span>{link.label}</span>
-                          <ArrowRight
-                            size={16}
-                            className={isActive ? 'text-forest' : 'text-muted/40'}
-                          />
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted/70 px-3 mt-5 mb-2">
-                  Quick Categories
-                </div>
-                <div className="grid grid-cols-1 gap-1.5 px-1">
-                  {collectionCategories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => handleCategoryJump(cat.id)}
-                      className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-cream/60 hover:bg-cream text-xs font-semibold text-forest text-left cursor-pointer"
-                    >
-                      <span>{cat.label}</span>
-                      <ArrowRight size={13} />
-                    </button>
+                          }`
+                        }
+                      >
+                        <span>{link.label}</span>
+                        <ArrowRight size={16} />
+                      </NavLink>
+                    </li>
                   ))}
-                </div>
+                  <li>
+                    <NavLink
+                      to="/wholesale"
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center justify-between py-3 px-3.5 rounded-xl text-base font-medium transition-all ${
+                          isActive
+                            ? 'bg-forest/8 text-forest font-semibold border-l-4 border-gold shadow-2xs'
+                            : 'text-dark/85 hover:bg-cream hover:text-dark'
+                        }`
+                      }
+                    >
+                      <span>Wholesale & Bulk</span>
+                      <ArrowRight size={16} />
+                    </NavLink>
+                  </li>
+                </ul>
 
                 <div className="mt-6 pt-5 border-t border-cream flex flex-col gap-2.5">
                   <button

@@ -1,20 +1,7 @@
 import { Leaf, ArrowRight } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { Link } from 'react-router-dom';
 
 export default function Hero() {
-  const lenis = useLenis();
-
-  const handleClick = (e, href) => {
-    e.preventDefault();
-    const target = document.querySelector(href);
-    if (target) {
-      if (lenis) {
-        lenis.scrollTo(target, { offset: -60, duration: 1.2 });
-      } else {
-        target.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  };
 
   return (
     <section
@@ -69,9 +56,8 @@ export default function Hero() {
             {/* CTA Buttons matching reference design */}
             <div className="flex flex-col xs:flex-row flex-wrap items-stretch xs:items-center gap-3 sm:gap-5 w-full xs:w-auto">
               {/* Primary CTA */}
-              <a
-                href="#products"
-                onClick={(e) => handleClick(e, '#products')}
+              <Link
+                to="/shop"
                 className="group inline-flex items-center justify-center gap-2.5 bg-forest text-cream rounded-full px-6 sm:px-7 py-3 sm:py-3.5 text-sm font-semibold transition-all duration-300 hover:bg-forest-deep hover:shadow-lg hover:shadow-forest/20 active:scale-[0.98]"
               >
                 Explore Our Products
@@ -80,12 +66,11 @@ export default function Hero() {
                   strokeWidth={2}
                   className="transition-transform duration-300 group-hover:translate-x-1"
                 />
-              </a>
+              </Link>
 
               {/* Secondary CTA */}
-              <a
-                href="#quality"
-                onClick={(e) => handleClick(e, '#quality')}
+              <Link
+                to="/about"
                 className="group inline-flex items-center justify-center gap-2 text-forest font-semibold text-sm border-b-2 border-forest/70 pb-0.5 transition-all duration-300 hover:border-forest hover:text-forest-deep"
               >
                 Discover our process
@@ -94,7 +79,7 @@ export default function Hero() {
                   strokeWidth={2}
                   className="transition-transform duration-300 group-hover:translate-x-1"
                 />
-              </a>
+              </Link>
             </div>
 
             {/* Reassurance pills */}

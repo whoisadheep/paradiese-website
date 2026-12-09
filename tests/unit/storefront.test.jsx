@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { CartProvider } from '../../src/context/CartContext';
 import Navbar from '../../src/components/Navbar';
-import ProductGrid from '../../src/components/ProductGrid';
+import ShopPage from '../../src/pages/ShopPage';
 import ComboBundlesSection from '../../src/components/ComboBundlesSection';
 import B2BSection from '../../src/components/B2BSection';
 import Footer from '../../src/components/Footer';
@@ -18,8 +18,8 @@ describe('Storefront E-Commerce UI Integration', () => {
     render(
       <MemoryRouter>
         <CartProvider initialItems={[]}>
-          <Navbar />
-          <ProductGrid />
+          <Navbar onOpenCart={vi.fn()} />
+          <ShopPage />
         </CartProvider>
       </MemoryRouter>
     );
@@ -45,7 +45,7 @@ describe('Storefront E-Commerce UI Integration', () => {
     render(
       <MemoryRouter>
         <CartProvider initialItems={[]}>
-          <Navbar />
+          <Navbar onOpenCart={vi.fn()} />
           <ComboBundlesSection onOpenCart={vi.fn()} />
         </CartProvider>
       </MemoryRouter>

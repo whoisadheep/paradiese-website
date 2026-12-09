@@ -1,5 +1,5 @@
 import { ArrowRight, Sprout, Flame, Sparkles } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { Link } from 'react-router-dom';
 import { products, productCategories } from '../data/products';
 import { formatInr } from '../lib/commerce/money';
 
@@ -24,21 +24,8 @@ const COLLECTION_META = {
   },
 };
 
-export default function CategoryCollections({ activeCategory, onSelectCategory }) {
-  const lenis = useLenis();
+export default function CategoryCollections() {
   const categories = productCategories.filter((c) => c.id !== 'all');
-
-  const handleChooseCollection = (categoryId) => {
-    onSelectCategory?.(categoryId);
-    const el = document.querySelector('#products');
-    if (el) {
-      if (lenis) {
-        lenis.scrollTo(el, { offset: -96, duration: 1.1 });
-      } else {
-        el.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  };
 
   return (
     <section
@@ -55,18 +42,17 @@ export default function CategoryCollections({ activeCategory, onSelectCategory }
               Shop by Natural Range
             </h2>
             <p className="text-sm sm:text-base text-muted mt-1 max-w-xl">
-              Separate, purpose-crafted categories for everyday cooking, aromatic seasoning, and daily nutrition.
+              Explore dedicated category storefronts crafted for everyday cooking, aromatic seasoning, and daily wellness.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleChooseCollection('all')}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 self-start md:self-auto cursor-pointer"
+          <Link
+            to="/shop"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 self-start md:self-auto"
           >
             View all {products.length} products
             <ArrowRight size={15} />
-          </button>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
@@ -77,18 +63,13 @@ export default function CategoryCollections({ activeCategory, onSelectCategory }
             const lowestPricePaise = Math.min(
               ...catProducts.map((p) => p.variants[0].pricePaise)
             );
-            const isSelected = activeCategory === cat.id;
 
             return (
               <div
                 key={cat.id}
-                className={`group rounded-2xl overflow-hidden border transition-all duration-300 flex flex-col bg-ivory ${
-                  isSelected
-                    ? 'border-forest ring-2 ring-forest/15 shadow-md'
-                    : 'border-forest/10 hover:border-forest/30 hover:shadow-lg'
-                }`}
+                className="group rounded-2xl overflow-hidden border border-forest/10 hover:border-forest/30 hover:shadow-lg transition-all duration-300 flex flex-col bg-ivory"
               >
-                <div className={`relative h-48 sm:h-52 overflow-hidden ${meta.accentBg}`}>
+                <Link to={`/collections/${cat.id}`} className={`relative h-48 sm:h-52 overflow-hidden block ${meta.accentBg}`}>
                   <img
                     src={meta.featuredImage}
                     alt={`${cat.label} — Paradiese Sundry Crunchy`}
@@ -108,7 +89,7 @@ export default function CategoryCollections({ activeCategory, onSelectCategory }
                       From {formatInr(lowestPricePaise)}
                     </span>
                   </div>
-                </div>
+                </Link>
 
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
@@ -117,12 +98,13 @@ export default function CategoryCollections({ activeCategory, onSelectCategory }
                     </p>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {catProducts.slice(0, 4).map((p) => (
-                        <span
+                        <Link
                           key={p.id}
-                          className="text-[11px] px-2.5 py-0.5 rounded-full bg-cream/80 text-dark/80 border border-cream"
+                          to={`/products/${p.slug}`}
+                          className="text-[11px] px-2.5 py-0.5 rounded-full bg-cream/80 hover:bg-forest/10 text-dark/80 border border-cream transition-colors"
                         >
                           {p.name}
-                        </span>
+                        </Link>
                       ))}
                       {catProducts.length > 4 && (
                         <span className="text-[11px] px-2 py-0.5 rounded-full text-forest font-semibold">
@@ -132,14 +114,13 @@ export default function CategoryCollections({ activeCategory, onSelectCategory }
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleChooseCollection(cat.id)}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-cream hover:bg-forest text-forest hover:text-cream py-2.5 px-4 text-xs sm:text-sm font-semibold transition-colors border border-forest/15 cursor-pointer"
+                  <Link
+                    to={`/collections/${cat.id}`}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-cream hover:bg-forest text-forest hover:text-cream py-2.5 px-4 text-xs sm:text-sm font-semibold transition-colors border border-forest/15"
                   >
                     <span>Explore {cat.label}</span>
                     <ArrowRight size={14} />
-                  </button>
+                  </Link>
                 </div>
               </div>
             );

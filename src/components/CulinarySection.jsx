@@ -1,16 +1,12 @@
 import { ArrowRight, Utensils } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { useNavigate } from 'react-router-dom';
 import { culinaryApplications } from '../data/products';
 
 export default function CulinarySection() {
-  const lenis = useLenis();
+  const navigate = useNavigate();
 
   const handleExplore = () => {
-    if (lenis) {
-      lenis.scrollTo('#products', { offset: -60, duration: 1.2 });
-    } else {
-      document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth' });
-    }
+    navigate('/shop');
   };
   return (
     <section id="culinary" className="bg-ivory py-14 sm:py-20 md:py-28 relative">
