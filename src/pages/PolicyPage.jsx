@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { brandInfo } from '../data/products';
+import { formatInr } from '../lib/commerce/money';
 
 const POLICIES = {
   privacy: {
@@ -50,7 +51,7 @@ const POLICIES = {
       },
       {
         heading: '2. Shipping Charges & Free Delivery',
-        body: 'Orders of ₹999.00 or above qualify for FREE standard shipping across India. Orders below ₹999.00 carry a flat ₹60.00 shipping fee.',
+        body: `Orders of ${formatInr(brandInfo.freeShippingThresholdPaise)} or above qualify for FREE standard shipping across India. Orders below ${formatInr(brandInfo.freeShippingThresholdPaise)} carry a flat ${formatInr(brandInfo.standardShippingPaise)} shipping fee.`,
       },
       {
         heading: '3. Delivery Estimates',
@@ -80,14 +81,40 @@ const POLICIES = {
 
 export default function PolicyPage() {
   const { policySlug } = useParams();
-  const policy = POLICIES[policySlug] || POLICIES.privacy;
+  const policy = POLICIES[policySlug];
 
   useEffect(() => {
-    document.title = `${policy.title} | PARADIESE — Sundry Crunchy`;
+    document.title = `${policy ? policy.title : 'Store Policies'} | PARADIESE — Sundry Crunchy`;
     return () => {
       document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
     };
-  }, [policy.title]);
+  }, [policy]);
+
+  if (!policy) {
+    return (
+      <section className="pt-28 sm:pt-36 pb-20 bg-ivory min-h-[75vh]">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 text-center">
+          <div className="rounded-3xl bg-cream/45 border border-cream p-8 sm:p-10">
+            <h1 className="font-serif text-3xl font-bold text-dark">Store Policies</h1>
+            <p className="text-sm text-muted mt-2">
+              The policy page you requested does not exist. Choose a policy document below:
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {Object.entries(POLICIES).map(([slug, item]) => (
+                <Link
+                  key={slug}
+                  to={`/policies/${slug}`}
+                  className="rounded-full border border-forest/20 bg-ivory px-4 py-2 text-xs font-semibold text-forest hover:bg-forest hover:text-cream transition-colors"
+                >
+                  {item.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="pt-28 sm:pt-36 pb-20 bg-ivory min-h-[75vh]">

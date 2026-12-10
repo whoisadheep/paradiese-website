@@ -45,19 +45,7 @@ export default function B2BSection() {
     }
 
     setErrors({});
-    setSubmittedQuote(parsed.data);
-
     const data = parsed.data;
-
-    try {
-      await fetch('/api/b2b-enquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-    } catch {
-      // Static preview fallback: WhatsApp handoff below still succeeds
-    }
 
     const whatsappBody = encodeURIComponent(
       `B2B Bulk Quote Request — Paradiese Sundry Crunchy\n` +
@@ -69,7 +57,25 @@ export default function B2BSection() {
         `Estimated Qty: ${data.estimatedMonthlyKg} kg/month\n` +
         `${data.notes ? `Notes: ${data.notes}` : ''}`
     );
+
+    // Open WhatsApp synchronously within the user click gesture before async API persistence
     window.open(`https://wa.me/${brandInfo.whatsapp}?text=${whatsappBody}`, '_blank');
+
+    try {
+      const res = await fetch('/api/b2b-enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        keepalive: true,
+      });
+      if (!res.ok) {
+        setSubmittedQuote(data);
+        return;
+      }
+      setSubmittedQuote(data);
+    } catch {
+      setSubmittedQuote(data);
+    }
   };
 
   return (

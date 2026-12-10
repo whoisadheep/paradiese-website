@@ -10,19 +10,25 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../../src/lib/commerce/razorpay';
 import createOrderHandler from '../../api/orders/create';
+import getOrderHandler from '../../api/orders/[orderNumber]';
 import verifyOrderHandler from '../../api/orders/verify';
-import webhookHandler from '../../api/webhooks/razorpay';
+import webhookHandler, { readRawBody } from '../../api/webhooks/razorpay';
 import CheckoutPage from '../../src/pages/CheckoutPage';
+import OrderSuccessPage from '../../src/pages/OrderSuccessPage';
 import PolicyPage from '../../src/pages/PolicyPage';
+import ShopPage from '../../src/pages/ShopPage';
 import Footer from '../../src/components/Footer';
 import CartDrawer from '../../src/components/CartDrawer';
+import { shippingAddressSchema } from '../../src/lib/commerce/schemas';
+import { calculateOrderTotals } from '../../src/lib/commerce/money';
 
 vi.mock('lenis/react', () => ({
   useLenis: () => null,
 }));
 
+let mockDb = null;
 vi.mock('../../src/db/client.js', () => ({
-  getDb: () => null,
+  getDb: () => mockDb,
 }));
 
 function createMockRes() {
@@ -415,5 +421,177 @@ describe('Checkout, Policy Pages & CartDrawer Integration', () => {
       'href',
       '/checkout'
     );
+  });
+});
+
+describe('EGM Break Tests & Regression Protections', () => {
+  afterEach(() => {
+    mockDb = null;
+    vi.restoreAllMocks();
+  });
+
+  it('rejects XSS bracket payloads that sanitize down below minimum length before DB insert', () => {
+    const res = shippingAddressSchema.safeParse({
+      fullName: '<><><>',
+      phone: '9920329133',
+      line1: '<><>   ',
+      city: '<>',
+      state: 'Maharashtra',
+      pincode: '421302',
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it('rejects duplicate SKU line quantity inflation (>99 per SKU) and deactivated DB SKUs', async () => {
+    const sku = products[0].variants[0].sku;
+
+    // Duplicate SKU lines totaling 110 > 99 max
+    const dupRes = createMockRes();
+    await createOrderHandler(
+      {
+        method: 'POST',
+        body: {
+          items: [
+            { sku, quantity: 55 },
+            { sku, quantity: 55 },
+          ],
+          shippingAddress: {
+            fullName: 'Adheep Sharma',
+            phone: '9920329133',
+            line1: 'House 100, Gurudev Shopping Plaza',
+            line2: '',
+            city: 'Bhiwandi',
+            state: 'Maharashtra',
+            pincode: '421302',
+          },
+          paymentMethod: 'COD',
+        },
+      },
+      dupRes
+    );
+    expect(dupRes.statusCode).toBe(400);
+    expect(dupRes.body.error).toMatch(/Maximum 99 packs/i);
+
+    // Mock Postgres where products[0] exists but variant isActive === false -> fallback SKU deleted
+    mockDb = {
+      select: () => ({
+        from: async (table) => {
+          if (table && Object.prototype.hasOwnProperty.call(table, 'slug')) {
+            return [{ id: 1, name: products[0].name, hsnCode: '0712', gstRatePercent: 5, isActive: true }];
+          }
+          return [
+            {
+              id: 1,
+              productId: 1,
+              sku,
+              weightLabel: '100 g',
+              pricePaise: 11900,
+              isActive: false,
+            },
+          ];
+        },
+      }),
+    };
+
+    const inactiveRes = createMockRes();
+    await createOrderHandler(
+      {
+        method: 'POST',
+        body: {
+          items: [{ sku, quantity: 1 }],
+          shippingAddress: {
+            fullName: 'Adheep Sharma',
+            phone: '9920329133',
+            line1: 'House 100, Gurudev Shopping Plaza',
+            line2: '',
+            city: 'Bhiwandi',
+            state: 'Maharashtra',
+            pincode: '421302',
+          },
+          paymentMethod: 'COD',
+        },
+      },
+      inactiveRes
+    );
+    expect(inactiveRes.statusCode).toBe(400);
+    expect(inactiveRes.body.error).toMatch(/Invalid or unavailable SKU/i);
+  });
+
+  it('keeps CGST and SGST balanced within 1 paisa at summary level and avoids stream hang on readableEnded', async () => {
+    const totals = calculateOrderTotals(
+      [
+        { unitPricePaise: 11900, quantity: 1, gstRatePercent: 5 },
+        { unitPricePaise: 12900, quantity: 1, gstRatePercent: 5 },
+        { unitPricePaise: 14900, quantity: 1, gstRatePercent: 5 },
+      ],
+      { isInterState: false }
+    );
+    expect(Math.abs(totals.cgstPaise - totals.sgstPaise)).toBeLessThanOrEqual(1);
+
+    // Already-ended request stream must resolve immediately without timing out
+    const buf = await readRawBody({
+      readableEnded: true,
+      body: { event: 'payment.captured' },
+    });
+    expect(buf.toString('utf8')).toBe('{"event":"payment.captured"}');
+  });
+
+  it('validates /api/orders/:orderNumber format and handles OrderSuccessPage reload without lying about online payment', async () => {
+    const badGet = createMockRes();
+    await getOrderHandler({ method: 'GET', query: { orderNumber: 'invalid-ref' } }, badGet);
+    expect(badGet.statusCode).toBe(400);
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'Order not found' }),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/orders/PRD-20261210-AA11BB']}>
+        <Routes>
+          <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Order record unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Paid Online \(Razorpay\)/i)).not.toBeInTheDocument();
+  });
+
+  it('lists North-East states and Union Territories in Checkout and shows clean unknown collection fallback', () => {
+    const item = {
+      sku: products[0].variants[0].sku,
+      slug: products[0].slug,
+      name: products[0].name,
+      variantLabel: products[0].variants[0].weightLabel,
+      unitPricePaise: products[0].variants[0].pricePaise,
+      image: products[0].image,
+      quantity: 1,
+      gstRatePercent: 5,
+    };
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <CartProvider initialItems={[item]}>
+          <CheckoutPage />
+        </CartProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('option', { name: 'Ladakh' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Manipur' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Puducherry' })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/collections/unknown-category']}>
+        <CartProvider initialItems={[]}>
+          <Routes>
+            <Route path="/collections/:category" element={<ShopPage />} />
+          </Routes>
+        </CartProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: /Collection Not Found/i })).toBeInTheDocument();
   });
 });

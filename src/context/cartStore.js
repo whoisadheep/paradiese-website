@@ -1,13 +1,56 @@
 import { createContext, useContext } from 'react';
+import { comboBundles, products } from '../data/products';
 import { cartItemSchema, cartStorageSchema } from '../lib/commerce/schemas';
 
 export const CART_STORAGE_KEY = 'paradiese_cart_v1';
 export const MAX_ITEM_QUANTITY = 99;
+export const MAX_DISTINCT_CART_LINES = 50;
 
 export const CartContext = createContext(null);
 
 function clampQuantity(qty) {
   return Math.max(1, Math.min(MAX_ITEM_QUANTITY, Math.trunc(qty)));
+}
+
+function buildCatalogSkuIndex() {
+  const index = new Map();
+  for (const prod of products) {
+    for (const v of prod.variants) {
+      index.set(v.sku, {
+        name: prod.name,
+        unitPricePaise: v.pricePaise,
+        gstRatePercent: prod.gstRatePercent,
+        image: prod.image,
+      });
+    }
+  }
+  for (const b of comboBundles) {
+    index.set(b.sku, {
+      name: b.name,
+      unitPricePaise: b.pricePaise,
+      gstRatePercent: b.gstRatePercent,
+      image: b.image,
+    });
+  }
+  return index;
+}
+
+const CATALOG_SKU_INDEX = buildCatalogSkuIndex();
+
+export function reconcileCartItems(items) {
+  return items
+    .map((item) => {
+      const live = CATALOG_SKU_INDEX.get(item.sku);
+      if (!live) return item;
+      return {
+        ...item,
+        name: live.name,
+        unitPricePaise: live.unitPricePaise,
+        gstRatePercent: live.gstRatePercent,
+        image: live.image,
+      };
+    })
+    .slice(0, MAX_DISTINCT_CART_LINES);
 }
 
 export function readInitialCart() {
@@ -19,7 +62,7 @@ export function readInitialCart() {
     if (!raw) return [];
     const parsedJson = JSON.parse(raw);
     const validated = cartStorageSchema.safeParse(parsedJson);
-    return validated.success ? validated.data.items : [];
+    return validated.success ? reconcileCartItems(validated.data.items) : [];
   } catch {
     return [];
   }
@@ -35,6 +78,9 @@ export function cartReducer(state, action) {
       const existingIndex = state.findIndex((item) => item.sku === incoming.sku);
 
       if (existingIndex === -1) {
+        if (state.length >= MAX_DISTINCT_CART_LINES) {
+          return state;
+        }
         return [...state, { ...incoming, quantity: clampQuantity(incoming.quantity) }];
       }
 
@@ -42,7 +88,10 @@ export function cartReducer(state, action) {
         idx === existingIndex
           ? {
               ...item,
+              name: incoming.name,
               unitPricePaise: incoming.unitPricePaise,
+              gstRatePercent: incoming.gstRatePercent,
+              image: incoming.image,
               quantity: clampQuantity(item.quantity + incoming.quantity),
             }
           : item
@@ -65,6 +114,10 @@ export function cartReducer(state, action) {
       const { sku } = action.payload || {};
       if (typeof sku !== 'string') return state;
       return state.filter((item) => item.sku !== sku);
+    }
+
+    case 'SYNC_CART': {
+      return Array.isArray(action.payload) ? action.payload : state;
     }
 
     case 'CLEAR_CART': {

@@ -20,6 +20,7 @@ import { useScrollPosition } from '../hooks/useScrollReveal';
 import { useCart } from '../context/cartStore';
 import { formatInr } from '../lib/commerce/money';
 import { sanitizePlainText } from '../lib/commerce/schemas';
+import { setBodyScrollLocked } from '../lib/scrollLock';
 
 export default function Navbar({ onOpenCart }) {
   const lenis = useLenis();
@@ -34,22 +35,16 @@ export default function Navbar({ onOpenCart }) {
   const searchInputRef = useRef(null);
 
   useEffect(() => {
-    if (mobileOpen || searchOpen) {
-      lenis?.stop();
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-      lenis?.start();
-    }
+    setBodyScrollLocked('navbar', mobileOpen || searchOpen, lenis);
     return () => {
-      document.body.style.overflow = '';
-      lenis?.start();
+      setBodyScrollLocked('navbar', false, lenis);
     };
   }, [mobileOpen, searchOpen, lenis]);
 
   useEffect(() => {
+    let focusTimer;
     if (searchOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 60);
+      focusTimer = setTimeout(() => searchInputRef.current?.focus(), 60);
     }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -58,7 +53,10 @@ export default function Navbar({ onOpenCart }) {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [searchOpen]);
 
   const searchResults = useMemo(() => {

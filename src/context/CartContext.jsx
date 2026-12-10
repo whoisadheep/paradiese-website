@@ -28,6 +28,17 @@ export function CartProvider({ children, initialItems }) {
     }
   }, [items]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onStorage = (e) => {
+      if (e.key === CART_STORAGE_KEY) {
+        dispatch({ type: 'SYNC_CART', payload: readInitialCart() });
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const summary = useMemo(() => calculateCartSummary(items), [items]);
 
   const value = useMemo(

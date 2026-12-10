@@ -458,7 +458,17 @@ export const products = [
   }),
 ];
 
-function defineComboBundle({ id, sku, name, subtitle, badge, productIds, discountPercent, highlights }) {
+function defineComboBundle({
+  id,
+  sku,
+  hsnCode = '091091',
+  name,
+  subtitle,
+  badge,
+  productIds,
+  discountPercent,
+  highlights,
+}) {
   const included = productIds.map((pid) => products.find((p) => p.id === pid)).filter(Boolean);
   const mrpPaise = included.reduce((sum, p) => sum + p.variants[1].mrpPaise, 0);
   const baseSellingPaise = included.reduce((sum, p) => sum + p.variants[1].pricePaise, 0);
@@ -468,6 +478,7 @@ function defineComboBundle({ id, sku, name, subtitle, badge, productIds, discoun
   return {
     id,
     sku,
+    hsnCode,
     name,
     subtitle,
     badge,
@@ -505,6 +516,7 @@ export const comboBundles = [
   defineComboBundle({
     id: 'daily-wellness-trio',
     sku: 'PRD-BND-WELL-600G',
+    hsnCode: '210690',
     name: 'Daily Immunity & Crunch Trio',
     subtitle: 'Moringa + Amla + Dehydrated Fruits Mix (200 g each)',
     badge: 'Wellness Saver',

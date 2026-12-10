@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ReactLenis, useLenis } from 'lenis/react';
 import { CartProvider } from './context/CartContext';
@@ -36,6 +36,8 @@ function ScrollToTopOnRoute() {
 
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
+  const openCart = useCallback(() => setCartOpen(true), []);
+  const closeCart = useCallback(() => setCartOpen(false), []);
 
   return (
     <BrowserRouter>
@@ -54,29 +56,29 @@ export default function App() {
           <ScrollToTopOnRoute />
           <div className="min-h-screen bg-ivory flex flex-col">
             <LoadingScreen />
-            <Navbar onOpenCart={() => setCartOpen(true)} />
+            <Navbar onOpenCart={openCart} />
 
             <main className="flex-1">
               <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
                 <Routes>
-                  <Route path="/" element={<HomePage onOpenCart={() => setCartOpen(true)} />} />
+                  <Route path="/" element={<HomePage onOpenCart={openCart} />} />
                   <Route path="/shop" element={<ShopPage />} />
                   <Route path="/collections/:category" element={<ShopPage />} />
                   <Route
                     path="/combos"
-                    element={<CombosPage onOpenCart={() => setCartOpen(true)} />}
+                    element={<CombosPage onOpenCart={openCart} />}
                   />
                   <Route path="/about" element={<AboutPage />} />
                   <Route path="/wholesale" element={<WholesalePage />} />
                   <Route path="/contact" element={<ContactPage />} />
                   <Route
                     path="/products/:slug"
-                    element={<ProductDetailPage onOpenCart={() => setCartOpen(true)} />}
+                    element={<ProductDetailPage onOpenCart={openCart} />}
                   />
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
                   <Route path="/policies/:policySlug" element={<PolicyPage />} />
-                  <Route path="*" element={<HomePage onOpenCart={() => setCartOpen(true)} />} />
+                  <Route path="*" element={<HomePage onOpenCart={openCart} />} />
                 </Routes>
               </Suspense>
             </main>
@@ -84,7 +86,7 @@ export default function App() {
             <Footer />
             <BackToTop />
 
-            <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+            <CartDrawer open={cartOpen} onClose={closeCart} />
           </div>
         </ReactLenis>
       </CartProvider>

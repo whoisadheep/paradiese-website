@@ -12,16 +12,18 @@ import {
 } from 'lucide-react';
 import { brandInfo } from '../data/products';
 import { useCart } from '../context/cartStore';
-import { calculateCartSummary, formatInr } from '../lib/commerce/money';
+import { calculateOrderTotals, formatInr } from '../lib/commerce/money';
 import { shippingAddressSchema } from '../lib/commerce/schemas';
 
 const INDIAN_STATES = [
-  'Maharashtra',
+  'Andaman and Nicobar Islands',
   'Andhra Pradesh',
+  'Arunachal Pradesh',
   'Assam',
   'Bihar',
   'Chandigarh',
   'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
   'Delhi',
   'Goa',
   'Gujarat',
@@ -31,33 +33,94 @@ const INDIAN_STATES = [
   'Jharkhand',
   'Karnataka',
   'Kerala',
+  'Ladakh',
+  'Lakshadweep',
   'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
   'Odisha',
+  'Puducherry',
   'Punjab',
   'Rajasthan',
+  'Sikkim',
   'Tamil Nadu',
   'Telangana',
+  'Tripura',
   'Uttar Pradesh',
   'Uttarakhand',
   'West Bengal',
 ];
+
+function saveOrderReceiptSession(orderNumber, payload) {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.setItem(`paradiese_last_order_${orderNumber}`, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors safely
+  }
+}
 
 function loadRazorpayScript() {
   if (typeof window === 'undefined') return Promise.resolve(false);
   if (window.Razorpay) return Promise.resolve(true);
 
   return new Promise((resolve) => {
-    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    const existing = document.querySelector(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
     if (existing) {
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)));
-      existing.addEventListener('error', () => resolve(false));
-      return;
+      const status = existing.dataset.rzpStatus;
+      if (status === 'ready' || window.Razorpay) {
+        resolve(Boolean(window.Razorpay));
+        return;
+      }
+      if (status === 'error') {
+        // Remove previously failed tag so retry creates a clean request
+        existing.remove();
+      } else {
+        const timeout = setTimeout(() => resolve(Boolean(window.Razorpay)), 10000);
+        existing.addEventListener(
+          'load',
+          () => {
+            clearTimeout(timeout);
+            resolve(Boolean(window.Razorpay));
+          },
+          { once: true }
+        );
+        existing.addEventListener(
+          'error',
+          () => {
+            clearTimeout(timeout);
+            resolve(false);
+          },
+          { once: true }
+        );
+        return;
+      }
     }
+
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
+    script.dataset.rzpStatus = 'loading';
+    const timeout = setTimeout(() => {
+      script.dataset.rzpStatus = 'error';
+      resolve(false);
+    }, 10000);
+
+    script.onload = () => {
+      clearTimeout(timeout);
+      script.dataset.rzpStatus = 'ready';
+      resolve(Boolean(window.Razorpay));
+    };
+    script.onerror = () => {
+      clearTimeout(timeout);
+      script.dataset.rzpStatus = 'error';
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
 }
@@ -89,23 +152,16 @@ export default function CheckoutPage() {
 
   const isInterState = address.state.trim().toLowerCase() !== 'maharashtra';
 
-  const summary = useMemo(() => {
-    const base = calculateCartSummary(items, {
-      shippingPaise: 0,
-      gstInclusive: true,
-      isInterState,
-    });
-    const shippingPaise =
-      items.length === 0 || base.subtotalPaise >= brandInfo.freeShippingThresholdPaise
-        ? 0
-        : brandInfo.standardShippingPaise;
-
-    return calculateCartSummary(items, {
-      shippingPaise,
-      gstInclusive: true,
-      isInterState,
-    });
-  }, [items, isInterState]);
+  const summary = useMemo(
+    () =>
+      calculateOrderTotals(items, {
+        freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
+        standardShippingPaise: brandInfo.standardShippingPaise,
+        gstInclusive: true,
+        isInterState,
+      }),
+    [items, isInterState]
+  );
 
   const handleField = (field, value) => {
     setAddress((prev) => ({ ...prev, [field]: value }));
@@ -150,10 +206,10 @@ export default function CheckoutPage() {
       }
 
       if (paymentMethod === 'COD') {
+        const navPayload = { order: createData, address: parsedAddress.data, items };
+        saveOrderReceiptSession(createData.orderNumber, navPayload);
         clearCart();
-        navigate(`/orders/${createData.orderNumber}`, {
-          state: { order: createData, address: parsedAddress.data, items },
-        });
+        navigate(`/orders/${createData.orderNumber}`, { state: navPayload });
         return;
       }
 
@@ -171,7 +227,7 @@ export default function CheckoutPage() {
         currency: createData.razorpay.currency,
         name: `${brandInfo.name} ${brandInfo.subname}`,
         description: `Order ${createData.orderNumber}`,
-        image: '/images/brand-logo-hi-res.webp',
+        image: `${window.location.origin}/images/brand-logo-hi-res.webp`,
         order_id: createData.razorpay.orderId,
         prefill: {
           name: parsedAddress.data.fullName,
@@ -186,6 +242,16 @@ export default function CheckoutPage() {
           },
         },
         handler: async (rzpResponse) => {
+          const baseReceipt = {
+            order: {
+              ...createData,
+              paymentId: rzpResponse.razorpay_payment_id,
+              paymentStatus: 'PAID',
+            },
+            address: parsedAddress.data,
+            items,
+          };
+
           try {
             const verifyRes = await fetch('/api/orders/verify', {
               method: 'POST',
@@ -198,24 +264,35 @@ export default function CheckoutPage() {
               }),
             });
 
-            const verifyData = await verifyRes.json().catch(() => ({}));
             if (!verifyRes.ok) {
+              const verifyData = await verifyRes.json().catch(() => ({}));
+              // Never leave cart active & prompt a second debit if payment succeeded on Razorpay
+              if (verifyRes.status >= 500) {
+                const pendingReceipt = {
+                  ...baseReceipt,
+                  order: { ...baseReceipt.order, paymentStatus: 'PENDING_VERIFICATION' },
+                };
+                saveOrderReceiptSession(createData.orderNumber, pendingReceipt);
+                clearCart();
+                navigate(`/orders/${createData.orderNumber}`, { state: pendingReceipt });
+                return;
+              }
               setServerError(verifyData.error || 'Payment verification failed.');
               setSubmitting(false);
               return;
             }
 
+            saveOrderReceiptSession(createData.orderNumber, baseReceipt);
             clearCart();
-            navigate(`/orders/${createData.orderNumber}`, {
-              state: {
-                order: { ...createData, paymentId: rzpResponse.razorpay_payment_id },
-                address: parsedAddress.data,
-                items,
-              },
-            });
+            navigate(`/orders/${createData.orderNumber}`, { state: baseReceipt });
           } catch {
-            setServerError('Payment completed, but verification timed out. Check order status.');
-            setSubmitting(false);
+            const pendingReceipt = {
+              ...baseReceipt,
+              order: { ...baseReceipt.order, paymentStatus: 'PENDING_VERIFICATION' },
+            };
+            saveOrderReceiptSession(createData.orderNumber, pendingReceipt);
+            clearCart();
+            navigate(`/orders/${createData.orderNumber}`, { state: pendingReceipt });
           }
         },
       });

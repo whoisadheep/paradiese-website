@@ -33,6 +33,13 @@ export default async function handler(req, res) {
 
   try {
     const db = getDb();
+    if (!db && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+      return res.status(503).json({
+        error: 'Order database is not configured.',
+        code: 'DB_NOT_CONFIGURED',
+      });
+    }
+
     if (db) {
       const [updated] = await db
         .update(ordersTable)
@@ -62,7 +69,8 @@ export default async function handler(req, res) {
       orderNumber,
       paymentId: razorpay_payment_id,
     });
-  } catch {
+  } catch (err) {
+    console.error('[orders/verify] Unexpected error:', err?.message || err);
     return res.status(500).json({ error: 'Unable to verify payment right now.' });
   }
 }

@@ -48,22 +48,34 @@ export default function ShopPage() {
   const { category } = useParams();
   const activeCategory = category || 'all';
 
-  const [culinaryUse, setCulinaryUse] = useState('all');
-  const [priceRange, setPriceRange] = useState('all');
+  const [filterState, setFilterState] = useState({
+    category: activeCategory,
+    culinaryUse: 'all',
+    priceRange: 'all',
+  });
+  const culinaryUse = filterState.category === activeCategory ? filterState.culinaryUse : 'all';
+  const priceRange = filterState.category === activeCategory ? filterState.priceRange : 'all';
+  const setCulinaryUse = (next) =>
+    setFilterState({ category: activeCategory, culinaryUse: next, priceRange });
+  const setPriceRange = (next) =>
+    setFilterState({ category: activeCategory, culinaryUse, priceRange: next });
+
   const [sortBy, setSortBy] = useState('popular');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const categoryMeta = useMemo(
-    () => productCategories.find((c) => c.id === activeCategory) || productCategories[0],
+    () => productCategories.find((c) => c.id === activeCategory),
     [activeCategory]
   );
+  const isUnknownCategory = Boolean(category && !categoryMeta);
+  const resolvedMeta = categoryMeta || productCategories[0];
 
   useEffect(() => {
-    document.title = `${categoryMeta.label} | PARADIESE — Sundry Crunchy`;
+    document.title = `${isUnknownCategory ? 'Collection Not Found' : resolvedMeta.label} | PARADIESE — Sundry Crunchy`;
     return () => {
       document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
     };
-  }, [categoryMeta.label]);
+  }, [isUnknownCategory, resolvedMeta.label]);
 
   const filteredProducts = useMemo(() => {
     const base = products.filter((p) => {
@@ -106,7 +118,9 @@ export default function ShopPage() {
                 Shop
               </Link>
               <span>/</span>
-              <span className="text-dark font-semibold">{categoryMeta.label}</span>
+              <span className="text-dark font-semibold">
+                {isUnknownCategory ? 'Collection' : resolvedMeta.label}
+              </span>
             </>
           )}
         </nav>
@@ -119,10 +133,12 @@ export default function ShopPage() {
               <span>100% Pure & Dehydrated</span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-dark tracking-tight">
-              {categoryMeta.label}
+              {isUnknownCategory ? 'Collection Not Found' : resolvedMeta.label}
             </h1>
             <p className="text-sm sm:text-base text-muted mt-2 max-w-2xl">
-              {categoryMeta.description}
+              {isUnknownCategory
+                ? `We couldn't find a category called "${activeCategory}". Browse all pantry powders below.`
+                : resolvedMeta.description}
             </p>
           </div>
 
@@ -248,7 +264,22 @@ export default function ShopPage() {
         </div>
 
         {/* Product Grid or Empty State */}
-        {filteredProducts.length === 0 ? (
+        {isUnknownCategory ? (
+          <div className="text-center py-16 rounded-3xl bg-cream/35 border border-cream">
+            <h2 className="font-serif text-2xl font-bold text-dark">
+              Unknown product collection
+            </h2>
+            <p className="text-sm text-muted mt-1.5">
+              Choose Vegetable Powders, Indian Spices, Superfoods, or view our full range.
+            </p>
+            <Link
+              to="/shop"
+              className="mt-5 inline-flex items-center rounded-full bg-forest text-cream px-6 py-2.5 text-xs font-semibold hover:bg-forest-deep transition-colors"
+            >
+              Browse All Products
+            </Link>
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="text-center py-16 rounded-3xl bg-cream/35 border border-cream">
             <h2 className="font-serif text-2xl font-bold text-dark">
               No products match those filters
@@ -259,8 +290,11 @@ export default function ShopPage() {
             <button
               type="button"
               onClick={() => {
-                setCulinaryUse('all');
-                setPriceRange('all');
+                setFilterState({
+                  category: activeCategory,
+                  culinaryUse: 'all',
+                  priceRange: 'all',
+                });
               }}
               className="mt-5 rounded-full bg-forest text-cream px-6 py-2.5 text-xs font-semibold hover:bg-forest-deep transition-colors cursor-pointer"
             >

@@ -1,13 +1,30 @@
+import { eq } from 'drizzle-orm';
 import { brandInfo, comboBundles, products } from '../../src/data/products.js';
 import { getDb } from '../../src/db/client.js';
 import { orderItemsTable, ordersTable, productsTable, productVariantsTable } from '../../src/db/schema.js';
-import { calculateCartSummary } from '../../src/lib/commerce/money.js';
+import { calculateOrderTotals } from '../../src/lib/commerce/money.js';
 import { generateOrderNumber, getRazorpayClient } from '../../src/lib/commerce/razorpay.js';
 import { orderCreateRequestSchema } from '../../src/lib/commerce/schemas.js';
 
+const MAX_PER_SKU_QUANTITY = 99;
+
+function aggregateItemsBySku(requestedItems) {
+  const quantities = new Map();
+  for (const item of requestedItems) {
+    const nextQty = (quantities.get(item.sku) || 0) + item.quantity;
+    if (nextQty > MAX_PER_SKU_QUANTITY) {
+      return { error: `Maximum ${MAX_PER_SKU_QUANTITY} packs allowed per SKU (${item.sku}).` };
+    }
+    quantities.set(item.sku, nextQty);
+  }
+  return {
+    items: Array.from(quantities.entries()).map(([sku, quantity]) => ({ sku, quantity })),
+  };
+}
+
 /**
- * Build an authoritative SKU lookup map from Postgres first, merged with
- * combo bundles and fallback catalog when DB isn't attached.
+ * Build an authoritative SKU lookup map from Postgres first, deleting any DB-deactivated
+ * SKUs so fallback catalog entries cannot be ordered when disabled in Postgres.
  */
 async function loadAuthoritativeSkuMap(db) {
   const skuMap = new Map();
@@ -28,7 +45,7 @@ async function loadAuthoritativeSkuMap(db) {
     skuMap.set(bundle.sku, {
       sku: bundle.sku,
       productName: `${bundle.name} (${bundle.variantLabel})`,
-      hsnCode: '091091',
+      hsnCode: bundle.hsnCode || '091091',
       unitPricePaise: bundle.pricePaise,
       gstRatePercent: bundle.gstRatePercent,
     });
@@ -41,10 +58,14 @@ async function loadAuthoritativeSkuMap(db) {
 
     for (const v of dbVariants) {
       const parent = prodById.get(v.productId);
+      if (parent && (!parent.isActive || !v.isActive)) {
+        skuMap.delete(v.sku);
+        continue;
+      }
       if (parent && parent.isActive && v.isActive) {
         skuMap.set(v.sku, {
           sku: v.sku,
-          productName: `${parent.name} (${v.weightLabel})`,
+          productName: `${parent.name} (${v.weightLabel})`.slice(0, 160),
           hsnCode: parent.hsnCode,
           unitPricePaise: v.pricePaise,
           gstRatePercent: parent.gstRatePercent,
@@ -77,14 +98,37 @@ export default async function handler(req, res) {
     });
   }
 
-  const { items: requestedItems, shippingAddress, paymentMethod } = parsed.data;
+  const { items: rawRequestedItems, shippingAddress, paymentMethod } = parsed.data;
+  const aggregated = aggregateItemsBySku(rawRequestedItems);
+  if (aggregated.error) {
+    return res.status(400).json({ error: aggregated.error });
+  }
 
   try {
     const db = getDb();
-    const skuMap = await loadAuthoritativeSkuMap(db);
+    if (!db && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+      return res.status(503).json({
+        error: 'Order database is not configured.',
+        code: 'DB_NOT_CONFIGURED',
+      });
+    }
 
+    let razorpay = null;
+    if (paymentMethod === 'PREPAID') {
+      razorpay = getRazorpayClient();
+      if (!razorpay) {
+        return res.status(503).json({
+          error:
+            'Razorpay keys are not configured on the server yet. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel.',
+          code: 'RAZORPAY_NOT_CONFIGURED',
+        });
+      }
+    }
+
+    const skuMap = await loadAuthoritativeSkuMap(db);
     const resolvedLines = [];
-    for (const reqItem of requestedItems) {
+
+    for (const reqItem of aggregated.items) {
       const authoritative = skuMap.get(reqItem.sku);
       if (!authoritative || typeof authoritative.unitPricePaise !== 'number') {
         return res.status(400).json({
@@ -93,7 +137,7 @@ export default async function handler(req, res) {
       }
       resolvedLines.push({
         sku: authoritative.sku,
-        productName: authoritative.productName,
+        productName: authoritative.productName.slice(0, 160),
         hsnCode: authoritative.hsnCode,
         quantity: reqItem.quantity,
         unitPricePaise: authoritative.unitPricePaise,
@@ -102,50 +146,15 @@ export default async function handler(req, res) {
       });
     }
 
-    // Intra-state (Maharashtra) uses CGST + SGST; inter-state uses IGST
     const isInterState = shippingAddress.state.trim().toLowerCase() !== 'maharashtra';
-    const preliminary = calculateCartSummary(resolvedLines, {
-      shippingPaise: 0,
-      gstInclusive: true,
-      isInterState,
-    });
-
-    const shippingPaise =
-      preliminary.subtotalPaise >= brandInfo.freeShippingThresholdPaise
-        ? 0
-        : brandInfo.standardShippingPaise;
-
-    const finalSummary = calculateCartSummary(resolvedLines, {
-      shippingPaise,
+    const finalSummary = calculateOrderTotals(resolvedLines, {
+      freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
+      standardShippingPaise: brandInfo.standardShippingPaise,
       gstInclusive: true,
       isInterState,
     });
 
     const orderNumber = generateOrderNumber();
-    let razorpayOrder = null;
-
-    if (paymentMethod === 'PREPAID') {
-      const razorpay = getRazorpayClient();
-      if (!razorpay) {
-        return res.status(503).json({
-          error:
-            'Razorpay keys are not configured on the server yet. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel.',
-          code: 'RAZORPAY_NOT_CONFIGURED',
-        });
-      }
-
-      razorpayOrder = await razorpay.orders.create({
-        amount: finalSummary.grandTotalPaise,
-        currency: 'INR',
-        receipt: orderNumber,
-        notes: {
-          orderNumber,
-          pincode: shippingAddress.pincode,
-          source: 'paradiesesundrycrunchy.com',
-        },
-      });
-    }
-
     const fullShippingAddress = [
       shippingAddress.line1,
       shippingAddress.line2,
@@ -157,45 +166,81 @@ export default async function handler(req, res) {
       .join(', ');
 
     if (db) {
-      const [createdOrder] = await db
-        .insert(ordersTable)
-        .values({
-          orderNumber,
-          shippingName: shippingAddress.fullName,
-          shippingPhone: shippingAddress.phone,
-          shippingAddress: fullShippingAddress,
-          shippingPincode: shippingAddress.pincode,
-          shippingState: shippingAddress.state,
-          subtotalPaise: finalSummary.subtotalPaise,
-          cgstPaise: finalSummary.cgstPaise,
-          sgstPaise: finalSummary.sgstPaise,
-          igstPaise: finalSummary.igstPaise,
-          shippingPaise: finalSummary.shippingPaise,
-          totalPaise: finalSummary.grandTotalPaise,
-          paymentMethod,
-          paymentStatus: paymentMethod === 'COD' ? 'COD_CONFIRMED' : 'PENDING',
-          fulfillmentStatus: 'UNFULFILLED',
-          razorpayOrderId: razorpayOrder?.id || null,
-        })
-        .returning({ id: ordersTable.id });
+      await db.transaction(async (tx) => {
+        const [createdOrder] = await tx
+          .insert(ordersTable)
+          .values({
+            orderNumber,
+            shippingName: shippingAddress.fullName,
+            shippingPhone: shippingAddress.phone,
+            shippingAddress: fullShippingAddress,
+            shippingPincode: shippingAddress.pincode,
+            shippingState: shippingAddress.state,
+            subtotalPaise: finalSummary.subtotalPaise,
+            cgstPaise: finalSummary.cgstPaise,
+            sgstPaise: finalSummary.sgstPaise,
+            igstPaise: finalSummary.igstPaise,
+            shippingPaise: finalSummary.shippingPaise,
+            totalPaise: finalSummary.grandTotalPaise,
+            paymentMethod,
+            paymentStatus: paymentMethod === 'COD' ? 'COD_CONFIRMED' : 'PENDING',
+            fulfillmentStatus: 'UNFULFILLED',
+            razorpayOrderId: null,
+          })
+          .returning({ id: ordersTable.id });
 
-      await db.insert(orderItemsTable).values(
-        resolvedLines.map((line) => ({
-          orderId: createdOrder.id,
-          sku: line.sku,
-          productName: line.productName,
-          hsnCode: line.hsnCode,
-          quantity: line.quantity,
-          unitPricePaise: line.unitPricePaise,
-          totalPaise: line.totalPaise,
-        }))
-      );
+        await tx.insert(orderItemsTable).values(
+          resolvedLines.map((line) => ({
+            orderId: createdOrder.id,
+            sku: line.sku,
+            productName: line.productName,
+            hsnCode: line.hsnCode,
+            quantity: line.quantity,
+            unitPricePaise: line.unitPricePaise,
+            totalPaise: line.totalPaise,
+          }))
+        );
+      });
+    }
+
+    let razorpayOrder = null;
+    if (paymentMethod === 'PREPAID' && razorpay) {
+      try {
+        razorpayOrder = await razorpay.orders.create({
+          amount: finalSummary.grandTotalPaise,
+          currency: 'INR',
+          receipt: orderNumber,
+          notes: {
+            orderNumber,
+            pincode: shippingAddress.pincode,
+            source: 'paradiesesundrycrunchy.com',
+          },
+        });
+
+        if (db) {
+          await db
+            .update(ordersTable)
+            .set({ razorpayOrderId: razorpayOrder.id })
+            .where(eq(ordersTable.orderNumber, orderNumber));
+        }
+      } catch (rzpErr) {
+        console.error('[orders/create] Razorpay order creation failed:', rzpErr?.message || rzpErr);
+        if (db) {
+          await db
+            .update(ordersTable)
+            .set({ paymentStatus: 'FAILED' })
+            .where(eq(ordersTable.orderNumber, orderNumber))
+            .catch(() => {});
+        }
+        return res.status(502).json({ error: 'Unable to reach Razorpay gateway right now.' });
+      }
     }
 
     return res.status(201).json({
       ok: true,
       orderNumber,
       paymentMethod,
+      paymentStatus: paymentMethod === 'COD' ? 'COD_CONFIRMED' : 'PENDING',
       totals: {
         subtotalPaise: finalSummary.subtotalPaise,
         cgstPaise: finalSummary.cgstPaise,
@@ -213,7 +258,8 @@ export default async function handler(req, res) {
           }
         : null,
     });
-  } catch {
+  } catch (err) {
+    console.error('[orders/create] Unexpected failure:', err?.message || err);
     return res.status(500).json({ error: 'Unable to create order right now.' });
   }
 }

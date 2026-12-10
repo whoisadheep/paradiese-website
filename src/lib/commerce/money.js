@@ -179,20 +179,57 @@ export function calculateCartSummary(
   }
 
   const effectiveDiscountPaise = Math.min(discountPaise, subtotalPaise);
-  const totalGstPaise = cgstPaise + sgstPaise + igstPaise;
+  const rawTotalGstPaise = cgstPaise + sgstPaise + igstPaise;
+  // Re-split intra-state CGST/SGST from the aggregate order GST so multi-item rounding never drifts by >1 paisa
+  const balancedCgstPaise = isInterState ? 0 : Math.floor(rawTotalGstPaise / 2);
+  const balancedSgstPaise = isInterState ? 0 : rawTotalGstPaise - balancedCgstPaise;
+  const totalGstPaise = isInterState ? igstPaise : balancedCgstPaise + balancedSgstPaise;
   const grandTotalPaise = subtotalPaise - effectiveDiscountPaise + shippingPaise;
 
   return {
     totalQuantity,
     subtotalPaise,
     taxablePaise,
-    cgstPaise,
-    sgstPaise,
+    cgstPaise: isInterState ? 0 : balancedCgstPaise,
+    sgstPaise: isInterState ? 0 : balancedSgstPaise,
     igstPaise,
     totalGstPaise,
     discountPaise: effectiveDiscountPaise,
     shippingPaise,
     grandTotalPaise,
     hasUnpricedItems,
+  };
+}
+
+/**
+ * Unified storefront/server helper computing subtotal, GST split, free-shipping threshold,
+ * and final grand total in one pass (eliminates duplicated shipping threshold logic).
+ */
+export function calculateOrderTotals(
+  items,
+  {
+    freeShippingThresholdPaise = 99900,
+    standardShippingPaise = 6000,
+    discountPaise = 0,
+    gstInclusive = true,
+    isInterState = false,
+  } = {}
+) {
+  const base = calculateCartSummary(items, {
+    shippingPaise: 0,
+    discountPaise,
+    gstInclusive,
+    isInterState,
+  });
+
+  const shippingPaise =
+    base.subtotalPaise === 0 || base.subtotalPaise >= freeShippingThresholdPaise
+      ? 0
+      : standardShippingPaise;
+
+  return {
+    ...base,
+    shippingPaise,
+    grandTotalPaise: base.subtotalPaise - base.discountPaise + shippingPaise,
   };
 }

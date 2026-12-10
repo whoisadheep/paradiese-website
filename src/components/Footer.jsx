@@ -54,7 +54,10 @@ export default function Footer() {
                 <span>FSSAI Lic. No: {brandInfo.compliance.fssaiLicenseNumber}</span>
               </div>
               <p className="text-cream/60">
-                GSTIN: {brandInfo.compliance.gstin} • Origin: {brandInfo.compliance.countryOfOrigin}
+                {!brandInfo.compliance.isSampleCompliance && brandInfo.compliance.gstin
+                  ? `GSTIN: ${brandInfo.compliance.gstin} • `
+                  : ''}
+                Origin: {brandInfo.compliance.countryOfOrigin} • 100% Pure &amp; Natural
               </p>
             </div>
           </div>

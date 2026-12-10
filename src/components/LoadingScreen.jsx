@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Leaf } from 'lucide-react';
 import { useLenis } from 'lenis/react';
+import { setBodyScrollLocked } from '../lib/scrollLock';
 
 const CRITICAL_IMAGES = [
   '/images/brand-logo-hi-res.webp',
@@ -16,39 +17,58 @@ const CRITICAL_IMAGES = [
 
 export default function LoadingScreen({ onLoaded }) {
   const lenis = useLenis();
+  const lenisRef = useRef(lenis);
+
+  useEffect(() => {
+    lenisRef.current = lenis;
+  }, [lenis]);
+
   const [fading, setFading] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [progress, setProgress] = useState(15);
 
   useEffect(() => {
-    lenis?.stop();
+    setBodyScrollLocked('loading-screen', true, lenisRef.current);
+    let cancelled = false;
+    let hasFinished = false;
     let loadedCount = 0;
     const total = CRITICAL_IMAGES.length;
     const startTime = Date.now();
-    const MIN_DURATION = 900; // minimum display time in ms for smooth cinematic feel
-    const MAX_TIMEOUT = 2500;  // safety ceiling so users on slow networks are never blocked
+    const MIN_DURATION = 900;
+    const MAX_TIMEOUT = 2500;
+    const timers = [];
 
     const finishLoading = () => {
+      if (hasFinished || cancelled) return;
+      hasFinished = true;
       const elapsed = Date.now() - startTime;
       const remainingTime = Math.max(0, MIN_DURATION - elapsed);
 
-      setTimeout(() => {
-        setProgress(100);
+      timers.push(
         setTimeout(() => {
-          setFading(true);
-          lenis?.start();
-          onLoaded?.();
-          setTimeout(() => {
-            setRemoved(true);
-          }, 700);
-        }, 150);
-      }, remainingTime);
+          if (cancelled) return;
+          setProgress(100);
+          timers.push(
+            setTimeout(() => {
+              if (cancelled) return;
+              setFading(true);
+              setBodyScrollLocked('loading-screen', false, lenisRef.current);
+              onLoaded?.();
+              timers.push(
+                setTimeout(() => {
+                  if (!cancelled) setRemoved(true);
+                }, 700)
+              );
+            }, 150)
+          );
+        }, remainingTime)
+      );
     };
 
-    // Preload each critical image in parallel
-    CRITICAL_IMAGES.forEach((src) => {
+    const images = CRITICAL_IMAGES.map((src) => {
       const img = new Image();
       img.onload = img.onerror = () => {
+        if (cancelled) return;
         loadedCount += 1;
         const currentPercent = Math.round(15 + (loadedCount / total) * 85);
         setProgress((prev) => Math.max(prev, currentPercent));
@@ -58,14 +78,21 @@ export default function LoadingScreen({ onLoaded }) {
         }
       };
       img.src = src;
+      return img;
     });
 
-    // Safety fallback timeout
-    const fallbackTimer = setTimeout(() => {
-      finishLoading();
-    }, MAX_TIMEOUT);
+    const fallbackTimer = setTimeout(finishLoading, MAX_TIMEOUT);
 
-    return () => clearTimeout(fallbackTimer);
+    return () => {
+      cancelled = true;
+      clearTimeout(fallbackTimer);
+      timers.forEach(clearTimeout);
+      images.forEach((img) => {
+        img.onload = null;
+        img.onerror = null;
+      });
+      setBodyScrollLocked('loading-screen', false, lenisRef.current);
+    };
   }, [onLoaded]);
 
   if (removed) return null;

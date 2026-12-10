@@ -406,7 +406,7 @@ function ProductDetailContent({ slug, onOpenCart }) {
                     onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Enter 6-digit PIN (e.g. 421302)"
                     aria-label="Delivery PIN code"
-                    className="flex-1 rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs text-dark focus:outline-none focus:border-forest"
+                    className="min-w-0 flex-1 rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs text-dark focus:outline-none focus:border-forest"
                   />
                   <button
                     type="submit"
@@ -585,8 +585,8 @@ function ProductDetailContent({ slug, onOpenCart }) {
 
       {/* ── Sticky Mobile Bottom Thumb-Zone ATC Bar ── */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-ivory/95 backdrop-blur-md border-t border-forest/15 px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-medium text-muted">
+        <div className="min-w-0">
+          <div className="text-[11px] font-medium text-muted truncate">
             {product.name} ({selectedSize})
           </div>
           <div className="text-base font-bold text-forest">

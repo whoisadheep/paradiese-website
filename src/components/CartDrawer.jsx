@@ -17,8 +17,9 @@ import { Link } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
 import { useCart } from '../context/cartStore';
 import { brandInfo, products } from '../data/products';
-import { formatInr } from '../lib/commerce/money';
+import { calculateOrderTotals, formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
+import { setBodyScrollLocked } from '../lib/scrollLock';
 
 export default function CartDrawer({ open, onClose }) {
   const lenis = useLenis();
@@ -27,13 +28,7 @@ export default function CartDrawer({ open, onClose }) {
   const [pincodeMessage, setPincodeMessage] = useState(null);
 
   useEffect(() => {
-    if (open) {
-      lenis?.stop();
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-      lenis?.start();
-    }
+    setBodyScrollLocked('cart-drawer', open, lenis);
 
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && open) onClose();
@@ -41,8 +36,7 @@ export default function CartDrawer({ open, onClose }) {
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      document.body.style.overflow = '';
-      lenis?.start();
+      setBodyScrollLocked('cart-drawer', false, lenis);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose, lenis]);
@@ -55,16 +49,22 @@ export default function CartDrawer({ open, onClose }) {
       .slice(0, 3);
   }, [items]);
 
+  const { shippingPaise, grandTotalPaise: finalTotalPaise } = useMemo(
+    () =>
+      calculateOrderTotals(items, {
+        freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
+        standardShippingPaise: brandInfo.standardShippingPaise,
+        gstInclusive: true,
+        isInterState: false,
+      }),
+    [items]
+  );
+
   if (typeof document === 'undefined') return null;
 
   const threshold = brandInfo.freeShippingThresholdPaise;
   const remainingForFreeShipping = Math.max(0, threshold - summary.subtotalPaise);
   const progressPercent = Math.min(100, Math.round((summary.subtotalPaise / threshold) * 100));
-  const shippingPaise =
-    items.length === 0 || remainingForFreeShipping === 0
-      ? 0
-      : brandInfo.standardShippingPaise;
-  const finalTotalPaise = summary.subtotalPaise + shippingPaise;
 
   const handleCheckPincode = (e) => {
     e.preventDefault();
@@ -314,9 +314,12 @@ export default function CartDrawer({ open, onClose }) {
                 inputMode="numeric"
                 maxLength={6}
                 value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => {
+                  setPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (pincodeMessage) setPincodeMessage(null);
+                }}
                 placeholder="Enter 6-digit delivery PIN"
-                className="flex-1 rounded-xl border border-forest/15 bg-cream/40 px-3 py-2 text-xs text-dark focus:outline-none focus:border-forest"
+                className="min-w-0 flex-1 rounded-xl border border-forest/15 bg-cream/40 px-3 py-2 text-xs text-dark focus:outline-none focus:border-forest"
                 aria-label="Delivery PIN code"
               />
               <button

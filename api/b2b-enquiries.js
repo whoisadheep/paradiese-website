@@ -57,7 +57,8 @@ export default async function handler(req, res) {
         estimatedMonthlyKg: data.estimatedMonthlyKg,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error('[b2b-enquiries] Database insert failed:', err?.message || err);
     return res.status(500).json({ error: 'Unable to record B2B enquiry right now.' });
   }
 }
