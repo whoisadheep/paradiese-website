@@ -7,6 +7,7 @@ import ShopPage from '../../src/pages/ShopPage';
 import ComboBundlesSection from '../../src/components/ComboBundlesSection';
 import B2BSection from '../../src/components/B2BSection';
 import Footer from '../../src/components/Footer';
+import HomePage from '../../src/pages/HomePage';
 import { comboBundles, products } from '../../src/data/products';
 
 vi.mock('lenis/react', () => ({
@@ -81,5 +82,27 @@ describe('Storefront E-Commerce UI Integration', () => {
       'href',
       '/products/tomato-powder'
     );
+  });
+
+  it('renders redesigned HomePage with multi-category hero and interactive culinary use matrix', () => {
+    render(
+      <MemoryRouter>
+        <CartProvider initialItems={[]}>
+          <HomePage onOpenCart={vi.fn()} />
+        </CartProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      /Real Indian produce,\s*dried at peak harvest/i
+    );
+    expect(screen.getByRole('link', { name: /Shop All 15 Powders/i })).toHaveAttribute('href', '/shop');
+    expect(screen.getByRole('tab', { name: /Smoothies & Teas/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Smoothies & Teas/i }));
+    expect(screen.getByRole('heading', { name: 'Amla Powder', level: 3 })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Trusted by Home Cooks & Chefs/i })
+    ).toBeInTheDocument();
   });
 });

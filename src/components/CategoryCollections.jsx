@@ -30,7 +30,7 @@ export default function CategoryCollections() {
   return (
     <section
       id="collections"
-      className="py-12 sm:py-16 md:py-20 bg-cream/45 border-b border-cream"
+      className="py-12 sm:py-16 md:py-20 bg-ivory border-b border-cream"
     >
       <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
@@ -76,7 +76,7 @@ export default function CategoryCollections() {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                     loading="lazy"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-dark/55 via-dark/10 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-dark/85 via-dark/25 to-transparent" />
                   <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-ivory/95 backdrop-blur-xs px-3 py-1 text-[11px] font-semibold text-forest shadow-xs">
                     <Icon size={13} className="text-leaf" />
                     <span>{meta.badge}</span>

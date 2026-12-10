@@ -1,45 +1,45 @@
-import { Leaf, FlaskConical, Soup } from 'lucide-react';
-
-const benefits = [
+const CRAFT_PILLARS = [
   {
-    Icon: Leaf,
-    title: 'Carefully Dehydrated',
-    description: 'Locks in natural flavour and aroma',
+    code: '01',
+    title: 'Low-Heat Moisture Lock',
+    detail: 'Zero preservatives, dyes, or anti-caking agents.',
   },
   {
-    Icon: FlaskConical,
-    title: 'No Added Preservatives',
-    description: 'Just pure, natural ingredients',
+    code: '02',
+    title: 'Four Practical Pack Sizes',
+    detail: '100 g trial to 1 kg chef value pouches.',
   },
   {
-    Icon: Soup,
-    title: 'Made for Everyday Cooking',
-    description: 'Perfect for your favourite recipes',
+    code: '03',
+    title: 'FSSAI Certified Dispatch',
+    detail: 'Lic. No. 11526099000148 • Fresh from Bhiwandi.',
+  },
+  {
+    code: '04',
+    title: 'Fast India-Wide Shipping',
+    detail: 'Free delivery ₹999+ • UPI, Cards & COD.',
   },
 ];
 
 export default function BenefitsStrip() {
   return (
-    <section className="bg-ivory border-y border-cream/90">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 md:py-8">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 divide-y sm:divide-y-0 sm:divide-x divide-cream">
-          {benefits.map(({ Icon, title, description }, index) => (
-            <div
-              key={title}
-              className={`flex items-center gap-3 sm:gap-4.5 pt-3 sm:pt-0 ${
-                index === 0 ? 'pt-0 sm:pr-6 md:pr-8' : index === 1 ? 'sm:px-6 md:px-8' : 'sm:pl-6 md:pl-8'
-              }`}
-            >
-              {/* Circular Icon Badge matching reference design */}
-              <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full border border-forest/25 bg-cream/40 flex items-center justify-center shrink-0 text-forest shadow-xs">
-                <Icon size={20} className="sm:w-6 sm:h-6" strokeWidth={1.8} />
-              </div>
-              <div>
-                <h3 className="font-semibold text-dark text-sm sm:text-base leading-snug">
-                  {title}
-                </h3>
-                <p className="text-xs sm:text-sm text-muted leading-snug mt-0.5">
-                  {description}
+    <section
+      aria-label="Quality and delivery guarantees"
+      className="bg-cream/65 border-y border-forest/10"
+    >
+      <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {CRAFT_PILLARS.map((item) => (
+            <div key={item.code} className="flex items-start gap-3">
+              <span className="font-serif text-sm sm:text-base font-bold text-gold shrink-0 mt-0.5">
+                {item.code}
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs sm:text-sm font-bold text-dark leading-snug">
+                  {item.title}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-muted mt-0.5 leading-snug">
+                  {item.detail}
                 </p>
               </div>
             </div>
