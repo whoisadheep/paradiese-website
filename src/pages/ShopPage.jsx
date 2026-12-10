@@ -1,11 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Filter, Package, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { productCategories, products } from '../data/products';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Filter,
+  Package,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { comboBundles, productCategories, products } from '../data/products';
 import ProductCard from '../components/ProductCard';
+import { sanitizePlainText } from '../lib/commerce/schemas';
+import { formatInr } from '../lib/commerce/money';
 
 const CULINARY_FILTERS = [
-  { id: 'all', label: 'All Uses' },
+  { id: 'all', label: 'All Kitchen Uses' },
   { id: 'soups', label: 'Soups & Broths' },
   { id: 'curries', label: 'Curries & Dals' },
   { id: 'snacks', label: 'Snacks & Rubs' },
@@ -20,14 +33,45 @@ const PRICE_FILTERS = [
   { id: 'above-150', label: '₹150+' },
 ];
 
+const CATEGORY_PREVIEW_IMAGES = {
+  all: [
+    '/images/products/tomato-showcase.webp',
+    '/images/products/kashmiri-chilli-showcase.webp',
+    '/images/products/moringa-showcase.webp',
+  ],
+  vegetable: [
+    '/images/products/tomato-showcase.webp',
+    '/images/products/onion-showcase.webp',
+    '/images/products/garlic-showcase.webp',
+  ],
+  spice: [
+    '/images/products/kashmiri-chilli-showcase.webp',
+    '/images/products/dhaniya-showcase.webp',
+    '/images/products/jeera-whole-showcase.webp',
+  ],
+  superfood: [
+    '/images/products/moringa-showcase.webp',
+    '/images/products/amla-showcase.webp',
+    '/images/products/dehydrated-fruits-mix-showcase.webp',
+  ],
+};
+
 function matchesCulinary(product, useId) {
   if (useId === 'all') return true;
-  const joined = product.applications.join(' ').toLowerCase();
+  const joined = `${product.applications.join(' ')} ${product.sensoryNote || ''}`.toLowerCase();
   if (useId === 'soups') return joined.includes('soup') || joined.includes('broth');
-  if (useId === 'curries') return joined.includes('curr') || joined.includes('dal') || joined.includes('sabzi');
-  if (useId === 'snacks') return joined.includes('snack') || joined.includes('marinade') || joined.includes('rub');
-  if (useId === 'smoothies') return joined.includes('smoothie') || joined.includes('tea') || joined.includes('drink');
-  if (useId === 'baking') return joined.includes('baking') || joined.includes('baby') || joined.includes('roti');
+  if (useId === 'curries') {
+    return joined.includes('curr') || joined.includes('dal') || joined.includes('sabzi');
+  }
+  if (useId === 'snacks') {
+    return joined.includes('snack') || joined.includes('marinade') || joined.includes('rub');
+  }
+  if (useId === 'smoothies') {
+    return joined.includes('smoothie') || joined.includes('tea') || joined.includes('drink');
+  }
+  if (useId === 'baking') {
+    return joined.includes('baking') || joined.includes('baby') || joined.includes('roti');
+  }
   return true;
 }
 
@@ -52,13 +96,18 @@ export default function ShopPage() {
     category: activeCategory,
     culinaryUse: 'all',
     priceRange: 'all',
+    searchQuery: '',
   });
   const culinaryUse = filterState.category === activeCategory ? filterState.culinaryUse : 'all';
   const priceRange = filterState.category === activeCategory ? filterState.priceRange : 'all';
+  const searchQuery = filterState.category === activeCategory ? filterState.searchQuery : '';
+
   const setCulinaryUse = (next) =>
-    setFilterState({ category: activeCategory, culinaryUse: next, priceRange });
+    setFilterState({ category: activeCategory, culinaryUse: next, priceRange, searchQuery });
   const setPriceRange = (next) =>
-    setFilterState({ category: activeCategory, culinaryUse, priceRange: next });
+    setFilterState({ category: activeCategory, culinaryUse, priceRange: next, searchQuery });
+  const setSearchQuery = (next) =>
+    setFilterState({ category: activeCategory, culinaryUse, priceRange, searchQuery: next });
 
   const [sortBy, setSortBy] = useState('popular');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -77,11 +126,20 @@ export default function ShopPage() {
     };
   }, [isUnknownCategory, resolvedMeta.label]);
 
+  const cleanSearch = useMemo(
+    () => sanitizePlainText(searchQuery, 60).toLowerCase(),
+    [searchQuery]
+  );
+
   const filteredProducts = useMemo(() => {
     const base = products.filter((p) => {
       if (activeCategory !== 'all' && p.filterCategory !== activeCategory) return false;
       if (!matchesCulinary(p, culinaryUse)) return false;
       if (!matchesPrice(p, priceRange)) return false;
+      if (cleanSearch) {
+        const hay = `${p.name} ${p.category} ${p.sensoryNote || ''} ${p.applications.join(' ')}`.toLowerCase();
+        if (!hay.includes(cleanSearch)) return false;
+      }
       return true;
     });
 
@@ -96,12 +154,22 @@ export default function ShopPage() {
       sorted.sort((a, b) => weightedPopularityScore(b) - weightedPopularityScore(a));
     }
     return sorted;
-  }, [activeCategory, culinaryUse, priceRange, sortBy]);
+  }, [activeCategory, culinaryUse, priceRange, cleanSearch, sortBy]);
 
-  const hasSubFilters = culinaryUse !== 'all' || priceRange !== 'all';
+  const hasSubFilters = culinaryUse !== 'all' || priceRange !== 'all' || cleanSearch.length > 0;
+  const resetAllFilters = () =>
+    setFilterState({
+      category: activeCategory,
+      culinaryUse: 'all',
+      priceRange: 'all',
+      searchQuery: '',
+    });
+
+  const previewThumbs = CATEGORY_PREVIEW_IMAGES[resolvedMeta.id] || CATEGORY_PREVIEW_IMAGES.all;
+  const lowestPricePaise = Math.min(...products.map((p) => p.variants[0].pricePaise));
 
   return (
-    <section className="pt-28 sm:pt-32 lg:pt-36 pb-20 bg-ivory min-h-[75vh]">
+    <section className="pt-26 sm:pt-32 lg:pt-36 pb-20 bg-ivory min-h-[75vh]">
       <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted mb-5">
@@ -125,33 +193,53 @@ export default function ShopPage() {
           )}
         </nav>
 
-        {/* Page Header Banner */}
-        <div className="rounded-3xl bg-cream/65 border border-cream p-6 sm:p-8 lg:p-10 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-leaf mb-2">
-              <Sparkles size={14} />
-              <span>100% Pure & Dehydrated</span>
+        {/* Editorial Catalog Hero Header */}
+        <div className="rounded-3xl bg-cream/65 border border-forest/10 p-6 sm:p-8 lg:p-10 mb-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-8">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-leaf mb-2.5">
+              <Sparkles size={13} />
+              <span>100% Pure &amp; Dehydrated • Zero Fillers</span>
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-dark tracking-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-dark tracking-tight leading-[1.08]">
               {isUnknownCategory ? 'Collection Not Found' : resolvedMeta.label}
             </h1>
-            <p className="text-sm sm:text-base text-muted mt-2 max-w-2xl">
+            <p className="text-sm sm:text-base text-muted mt-2.5 max-w-2xl leading-relaxed">
               {isUnknownCategory
                 ? `We couldn't find a category called "${activeCategory}". Browse all pantry powders below.`
                 : resolvedMeta.description}
             </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-dark/85">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Package size={14} className="text-forest" />
+                From {formatInr(lowestPricePaise)} (100 g)
+              </span>
+              <span className="hidden sm:inline text-muted">•</span>
+              <span className="text-muted">500 g ★ Best Value saves up to 20%/100g</span>
+              <span className="hidden sm:inline text-muted">•</span>
+              <span className="text-forest font-semibold">Free PAN-India shipping ₹999+</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-forest/15 bg-ivory px-4 py-2 text-xs sm:text-sm text-dark/85 self-start lg:self-auto shadow-2xs shrink-0">
-            <Package size={15} className="text-forest" />
-            <span>
-              Available in <strong className="text-forest">100 g • 200 g • 500 g • 1 kg</strong>
-            </span>
+          <div className="lg:col-span-4 grid grid-cols-3 gap-2.5">
+            {previewThumbs.map((imgSrc, idx) => (
+              <div
+                key={`${imgSrc}-${idx}`}
+                className="aspect-[4/3] rounded-2xl overflow-hidden border border-forest/10 bg-[#EFEAD9] shadow-2xs"
+              >
+                <img
+                  src={imgSrc}
+                  alt="Paradiese Sundry Crunchy pouch"
+                  className="w-full h-full object-cover"
+                  loading="eager"
+                />
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Category Route Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-5 scrollbar-none">
           {productCategories.map((cat) => {
             const to = cat.id === 'all' ? '/shop' : `/collections/${cat.id}`;
             const isActive = activeCategory === cat.id;
@@ -183,92 +271,148 @@ export default function ShopPage() {
           })}
         </div>
 
-        {/* Faceted Filter & Baymard Sort Toolbar */}
-        <div className="rounded-2xl bg-cream/40 border border-cream p-3.5 sm:p-4 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center justify-between md:justify-start gap-3">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="md:hidden inline-flex items-center gap-1.5 rounded-xl bg-ivory border border-forest/15 px-3 py-2 text-xs font-semibold text-forest cursor-pointer"
-            >
-              <Filter size={14} />
-              Filters {hasSubFilters ? '(Active)' : ''}
-            </button>
-
-            <span className="text-xs text-muted font-medium">
-              Showing <strong className="text-dark">{filteredProducts.length}</strong>{' '}
-              {filteredProducts.length === 1 ? 'product' : 'products'}
-            </span>
-
-            {hasSubFilters && (
+        {/* Faceted Filter, Inline Search & Baymard Sort Toolbar */}
+        <div className="rounded-2xl bg-cream/45 border border-forest/10 p-3.5 sm:p-4 mb-5 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center justify-between lg:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  setCulinaryUse('all');
-                  setPriceRange('all');
-                }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline cursor-pointer"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="lg:hidden inline-flex items-center gap-1.5 rounded-xl bg-ivory border border-forest/15 px-3 py-2 text-xs font-semibold text-forest cursor-pointer"
               >
-                <RotateCcw size={12} />
-                Reset
+                <Filter size={14} />
+                Filters {hasSubFilters ? '(Active)' : ''}
               </button>
-            )}
-          </div>
 
-          <div
-            className={`${
-              filtersOpen ? 'flex' : 'hidden md:flex'
-            } flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5`}
-          >
-            <select
-              aria-label="Filter by culinary use"
-              value={culinaryUse}
-              onChange={(e) => setCulinaryUse(e.target.value)}
-              className="rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs font-medium text-dark focus:outline-none focus:border-forest cursor-pointer"
+              <span className="text-xs text-muted font-medium">
+                Showing <strong className="text-dark">{filteredProducts.length}</strong>{' '}
+                {filteredProducts.length === 1 ? 'product' : 'products'}
+              </span>
+
+              {hasSubFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline cursor-pointer"
+                >
+                  <RotateCcw size={12} />
+                  Reset all
+                </button>
+              )}
+            </div>
+
+            <div
+              className={`${
+                filtersOpen ? 'flex' : 'hidden lg:flex'
+              } flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5`}
             >
-              {CULINARY_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
+              <div className="relative flex items-center">
+                <Search size={14} className="absolute left-3 text-muted pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter powder or dish..."
+                  aria-label="Filter catalog by keyword"
+                  className="w-full sm:w-56 rounded-xl border border-forest/15 bg-ivory pl-8 pr-7 py-2 text-xs font-medium text-dark focus:outline-none focus:border-forest"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search filter"
+                    className="absolute right-2 text-muted hover:text-dark cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
 
-            <select
-              aria-label="Filter by price range"
-              value={priceRange}
-              onChange={(e) => setPriceRange(e.target.value)}
-              className="rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs font-medium text-dark focus:outline-none focus:border-forest cursor-pointer"
-            >
-              {PRICE_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-forest/15 bg-ivory px-3 py-2">
-              <SlidersHorizontal size={13} className="text-forest shrink-0" />
               <select
-                aria-label="Sort products"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-forest focus:outline-none cursor-pointer"
+                aria-label="Filter by culinary use"
+                value={culinaryUse}
+                onChange={(e) => setCulinaryUse(e.target.value)}
+                className="rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs font-medium text-dark focus:outline-none focus:border-forest cursor-pointer"
               >
-                <option value="popular">Sort: Best Sellers & Rated</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                <option value="name-asc">Name: A to Z</option>
+                {CULINARY_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
               </select>
+
+              <select
+                aria-label="Filter by price range"
+                value={priceRange}
+                onChange={(e) => setPriceRange(e.target.value)}
+                className="rounded-xl border border-forest/15 bg-ivory px-3 py-2 text-xs font-medium text-dark focus:outline-none focus:border-forest cursor-pointer"
+              >
+                {PRICE_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-forest/15 bg-ivory px-3 py-2">
+                <SlidersHorizontal size={13} className="text-forest shrink-0" />
+                <select
+                  aria-label="Sort products"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-forest focus:outline-none cursor-pointer"
+                >
+                  <option value="popular">Sort: Best Sellers &amp; Rated</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                  <option value="name-asc">Name: A to Z</option>
+                </select>
+              </div>
             </div>
           </div>
+
+          {/* Removable Applied Filter Chips (Baymard Clarity Rule) */}
+          {hasSubFilters && (
+            <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-forest/10 text-[11px]">
+              <span className="text-muted font-medium">Active filters:</span>
+              {cleanSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1 rounded-full bg-forest/10 text-forest px-2.5 py-0.5 font-semibold hover:bg-forest/20 cursor-pointer"
+                >
+                  Search: &ldquo;{cleanSearch}&rdquo;
+                  <X size={11} />
+                </button>
+              )}
+              {culinaryUse !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setCulinaryUse('all')}
+                  className="inline-flex items-center gap-1 rounded-full bg-forest/10 text-forest px-2.5 py-0.5 font-semibold hover:bg-forest/20 cursor-pointer"
+                >
+                  {CULINARY_FILTERS.find((f) => f.id === culinaryUse)?.label}
+                  <X size={11} />
+                </button>
+              )}
+              {priceRange !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setPriceRange('all')}
+                  className="inline-flex items-center gap-1 rounded-full bg-forest/10 text-forest px-2.5 py-0.5 font-semibold hover:bg-forest/20 cursor-pointer"
+                >
+                  {PRICE_FILTERS.find((f) => f.id === priceRange)?.label}
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Product Grid or Empty State */}
         {isUnknownCategory ? (
           <div className="text-center py-16 rounded-3xl bg-cream/35 border border-cream">
-            <h2 className="font-serif text-2xl font-bold text-dark">
-              Unknown product collection
-            </h2>
+            <h2 className="font-serif text-2xl font-bold text-dark">Unknown product collection</h2>
             <p className="text-sm text-muted mt-1.5">
               Choose Vegetable Powders, Indian Spices, Superfoods, or view our full range.
             </p>
@@ -285,29 +429,69 @@ export default function ShopPage() {
               No products match those filters
             </h2>
             <p className="text-sm text-muted mt-1.5">
-              Try clearing your culinary or price filter to explore all options.
+              Try clearing your search, culinary, or price filter to explore all options.
             </p>
             <button
               type="button"
-              onClick={() => {
-                setFilterState({
-                  category: activeCategory,
-                  culinaryUse: 'all',
-                  priceRange: 'all',
-                });
-              }}
+              onClick={resetAllFilters}
               className="mt-5 rounded-full bg-forest text-cream px-6 py-2.5 text-xs font-semibold hover:bg-forest-deep transition-colors cursor-pointer"
             >
               Reset All Filters
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 lg:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}
+
+        {/* Bottom AOV Combo & HoReCa Gateway Strip */}
+        <div className="mt-14 grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="rounded-3xl bg-cream/60 border border-forest/10 p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-leaf">
+                Save 15% Extra
+              </span>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-dark mt-1">
+                Stock Your Kitchen with 3-Pack Trio Kits
+              </h2>
+              <p className="text-xs sm:text-sm text-muted mt-1.5">
+                Pick from {comboBundles.length} curated sets combining three 200 g essentials—like Everyday Curry Trio ({formatInr(comboBundles[0].pricePaise)}).
+              </p>
+            </div>
+            <Link
+              to="/combos"
+              className="mt-5 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-forest hover:underline self-start"
+            >
+              Explore Trio Combos
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div className="rounded-3xl bg-forest text-cream p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                <Building2 size={13} />
+                <span>HoReCa &amp; Bulk Trade</span>
+              </div>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold mt-1">
+                Need 5 kg–100 kg+ Commercial Packs?
+              </h2>
+              <p className="text-xs sm:text-sm text-cream/75 mt-1.5">
+                Direct Bhiwandi dispatch, private labelling, and HSN-tagged GST invoicing for kitchens and food brands.
+              </p>
+            </div>
+            <Link
+              to="/wholesale"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-gold text-forest-deep hover:bg-cream px-5 py-2.5 text-xs font-bold transition-colors self-start"
+            >
+              Request Bulk Pricing
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );
