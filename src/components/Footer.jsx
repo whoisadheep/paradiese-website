@@ -154,8 +154,25 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/50">
+        <div className="pt-8 flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-cream/50">
           <p>© {CURRENT_YEAR} PARADIESE — SUNDRY CRUNCHY. All rights reserved.</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Link to="/policies/privacy" className="hover:text-cream transition-colors">
+              Privacy Policy
+            </Link>
+            <Link to="/policies/terms" className="hover:text-cream transition-colors">
+              Terms
+            </Link>
+            <Link to="/policies/shipping" className="hover:text-cream transition-colors">
+              Shipping
+            </Link>
+            <Link
+              to="/policies/refund-cancellation"
+              className="hover:text-cream transition-colors"
+            >
+              Refund &amp; Cancellation
+            </Link>
+          </div>
           <div className="flex items-center gap-4">
             <span className="italic font-serif text-cream/60">Taste Never Ends</span>
             <span>•</span>

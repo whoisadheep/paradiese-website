@@ -109,3 +109,24 @@ export const b2bEnquirySchema = z.object({
     .transform((v) => sanitizePlainText(v, 1000)),
   marketingConsent: z.boolean().default(false),
 });
+
+export const orderCreateRequestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        sku: z.string().trim().min(3).max(48),
+        quantity: z.number().int().min(1).max(99),
+      })
+    )
+    .min(1, 'Cart cannot be empty.')
+    .max(50),
+  shippingAddress: shippingAddressSchema,
+  paymentMethod: z.enum(['PREPAID', 'COD']).default('PREPAID'),
+});
+
+export const orderVerifyRequestSchema = z.object({
+  orderNumber: z.string().trim().min(6).max(40),
+  razorpay_order_id: z.string().trim().min(6).max(80),
+  razorpay_payment_id: z.string().trim().min(6).max(80),
+  razorpay_signature: z.string().trim().min(16).max(160),
+});

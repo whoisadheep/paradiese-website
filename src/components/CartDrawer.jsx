@@ -11,7 +11,9 @@ import {
   CheckCircle2,
   ShieldCheck,
   Sparkles,
+  ArrowRight,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
 import { useCart } from '../context/cartStore';
 import { brandInfo, products } from '../data/products';
@@ -353,19 +355,28 @@ export default function CartDrawer({ open, onClose }) {
             </div>
 
             <div className="flex flex-col gap-2">
+              <Link
+                to="/checkout"
+                onClick={onClose}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-forest hover:bg-leaf text-cream py-3 text-sm font-semibold shadow-sm transition-colors"
+              >
+                <span>Proceed to Checkout</span>
+                <ArrowRight size={16} />
+              </Link>
+
               <button
                 type="button"
                 onClick={handleOrderViaWhatsApp}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] hover:bg-[#20BA5A] text-white py-3 text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 hover:bg-[#25D366]/20 text-forest py-2.5 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <MessageCircle size={17} />
-                Order via WhatsApp Checkout
+                <MessageCircle size={15} className="text-[#169C46]" />
+                Quick Order via WhatsApp
               </button>
 
               <div className="flex items-center justify-between text-[11px] text-muted pt-0.5">
                 <span className="inline-flex items-center gap-1">
                   <ShieldCheck size={12} className="text-leaf" />
-                  Razorpay & UPI Checkout in Phase 2
+                  Secured by Razorpay UPI &amp; Cards
                 </span>
                 <button
                   type="button"

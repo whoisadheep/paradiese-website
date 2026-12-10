@@ -15,6 +15,9 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const WholesalePage = lazy(() => import('./pages/WholesalePage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage'));
+const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 
 function ScrollToTopOnRoute() {
   const { pathname } = useLocation();
@@ -70,6 +73,9 @@ export default function App() {
                     path="/products/:slug"
                     element={<ProductDetailPage onOpenCart={() => setCartOpen(true)} />}
                   />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
+                  <Route path="/policies/:policySlug" element={<PolicyPage />} />
                   <Route path="*" element={<HomePage onOpenCart={() => setCartOpen(true)} />} />
                 </Routes>
               </Suspense>
