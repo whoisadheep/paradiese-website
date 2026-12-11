@@ -5,6 +5,7 @@ import { setBodyScrollLocked } from '../lib/scrollLock';
 
 const CRITICAL_IMAGES = [
   '/images/brand-logo-hi-res.webp',
+  '/images/hero-harvest-backdrop.webp',
   '/images/hero-composition.webp',
   '/images/products/tomato-showcase.webp',
   '/images/products/ginger-showcase.webp',
