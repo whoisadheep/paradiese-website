@@ -76,7 +76,7 @@ export default function Navbar({ onOpenCart }) {
         (p) =>
           p.name.toLowerCase().includes(clean) ||
           p.category.toLowerCase().includes(clean) ||
-          p.applications.some((a) => a.toLowerCase().includes(clean))
+          (p.applications || []).some((a) => a.toLowerCase().includes(clean))
       )
       .slice(0, 8);
   }, [searchQuery, products]);

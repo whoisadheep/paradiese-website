@@ -75,9 +75,23 @@ export default async function handler(req, res) {
       .map((p) => {
         const base = fallbackById.get(p.id) || {};
         const variants = variantsByProduct.get(p.id) || [];
+        const applications = Array.isArray(p.applicationsJson)
+          ? p.applicationsJson
+          : base.applications || [];
         return {
           ...base,
           ...p,
+          ingredients: p.ingredients || base.ingredients || `100% Pure ${p.name} (Zero additives)`,
+          storage:
+            p.storage ||
+            base.storage ||
+            'Store in a cool, dry place away from direct sunlight; reseal zipper pouch tightly.',
+          sensoryNote: p.sensoryNote ?? base.sensoryNote ?? '',
+          badge: p.badge ?? base.badge ?? '',
+          applications,
+          rating: typeof base.rating === 'number' ? base.rating : 5.0,
+          reviewCount: typeof base.reviewCount === 'number' ? base.reviewCount : 0,
+          reviews: Array.isArray(base.reviews) ? base.reviews : [],
           variants,
           sizes: variants.map((v) => v.weightLabel),
         };

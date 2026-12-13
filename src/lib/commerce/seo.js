@@ -47,6 +47,11 @@ export function buildProductJsonLd(product, brandInfo) {
     (v) => typeof v.pricePaise === 'number' && v.pricePaise > 0
   );
 
+  const rawImg = product.posterImage || product.image || '';
+  const absoluteImage = /^https?:\/\//i.test(rawImg)
+    ? rawImg
+    : `https://${brandInfo.website}${rawImg}`;
+
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -58,7 +63,7 @@ export function buildProductJsonLd(product, brandInfo) {
       '@type': 'Brand',
       name: `${brandInfo.name} ${brandInfo.subname}`,
     },
-    image: `https://${brandInfo.website}${product.posterImage || product.image}`,
+    image: absoluteImage,
   };
 
   if (pricedVariants.length > 0) {

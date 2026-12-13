@@ -293,9 +293,9 @@ function ProductDetailContent({ slug, onOpenCart }) {
               <span className="text-muted text-xs">•</span>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-dark">
                 <Star size={14} className="fill-gold text-gold" />
-                {product.rating.toFixed(1)}
+                {(product.rating ?? 5.0).toFixed(1)}
                 <span className="text-muted font-normal">
-                  ({product.reviewCount} verified reviews)
+                  ({product.reviewCount ?? 0} verified reviews)
                 </span>
               </span>
             </div>
@@ -536,7 +536,7 @@ function ProductDetailContent({ slug, onOpenCart }) {
                   How to Use in the Kitchen
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {product.applications.map((app) => (
+                  {(product.applications || []).map((app) => (
                     <span
                       key={app}
                       className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest border border-forest/15"

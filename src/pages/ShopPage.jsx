@@ -59,7 +59,7 @@ const CATEGORY_PREVIEW_IMAGES = {
 
 function matchesCulinary(product, useId) {
   if (useId === 'all') return true;
-  const joined = `${product.applications.join(' ')} ${product.sensoryNote || ''}`.toLowerCase();
+  const joined = `${(product.applications || []).join(' ')} ${product.sensoryNote || ''}`.toLowerCase();
   if (useId === 'soups') return joined.includes('soup') || joined.includes('broth');
   if (useId === 'curries') {
     return joined.includes('curr') || joined.includes('dal') || joined.includes('sabzi');
@@ -86,7 +86,7 @@ function matchesPrice(product, priceId) {
 
 // Baymard weighted popularity score prevents 1-review items outranking proven best-sellers
 function weightedPopularityScore(product) {
-  return product.rating * Math.log(product.reviewCount + 1);
+  return (product.rating ?? 5) * Math.log((product.reviewCount ?? 0) + 1);
 }
 
 export default function ShopPage() {

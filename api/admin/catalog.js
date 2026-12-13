@@ -7,7 +7,18 @@ import {
 } from '../../src/db/schema.js';
 import { seedCatalog } from '../../src/db/seed.js';
 import { requireAdminSession } from '../../src/lib/commerce/adminAuth.js';
-import { adminCatalogPatchSchema } from '../../src/lib/commerce/schemas.js';
+import {
+  extractProductDraftFromImage,
+  isAiAutofillConfigured,
+  toProductSlug,
+} from '../../src/lib/commerce/aiAutofill.js';
+import {
+  adminAiAutofillSchema,
+  adminCatalogPatchSchema,
+  adminCreateProductSchema,
+  adminImageUploadSchema,
+} from '../../src/lib/commerce/schemas.js';
+import { isStorageConfigured, uploadProductImage } from '../../src/lib/commerce/storage.js';
 
 async function loadFullCatalog(db) {
   const [dbProducts, dbVariants, dbBatches] = await Promise.all([
@@ -56,7 +67,15 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const catalog = await loadFullCatalog(db);
-      return res.status(200).json({ ok: true, count: catalog.length, products: catalog });
+      return res.status(200).json({
+        ok: true,
+        count: catalog.length,
+        products: catalog,
+        capabilities: {
+          storageConfigured: isStorageConfigured(),
+          aiConfigured: isAiAutofillConfigured(),
+        },
+      });
     } catch (err) {
       console.error('[admin/catalog GET] Error:', err?.message || err);
       return res.status(500).json({ error: 'Unable to load product catalog.' });
@@ -64,16 +83,175 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    if (req.body?.action === 'seed_sync') {
+    const action = req.body?.action;
+
+    if (action === 'seed_sync') {
       try {
         await seedCatalog();
         const catalog = await loadFullCatalog(db);
-        return res.status(200).json({ ok: true, synced: true, products: catalog });
+        return res.status(200).json({
+          ok: true,
+          synced: true,
+          products: catalog,
+          capabilities: {
+            storageConfigured: isStorageConfigured(),
+            aiConfigured: isAiAutofillConfigured(),
+          },
+        });
       } catch (err) {
         console.error('[admin/catalog seed_sync] Error:', err?.message || err);
         return res.status(500).json({ error: 'Catalog sync failed.' });
       }
     }
+
+    if (action === 'upload_image') {
+      const parsed = adminImageUploadSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Invalid image upload payload.',
+        });
+      }
+      try {
+        const uploaded = await uploadProductImage(parsed.data);
+        return res.status(200).json({ ok: true, ...uploaded });
+      } catch (err) {
+        const statusCode =
+          err?.code === 'STORAGE_NOT_CONFIGURED'
+            ? 503
+            : err?.code === 'INVALID_IMAGE_SIZE' || err?.code === 'UNSUPPORTED_IMAGE_TYPE'
+              ? 400
+              : 500;
+        console.error('[admin/catalog upload_image] Error:', err?.message || err);
+        return res.status(statusCode).json({
+          error: err?.message || 'Image upload failed.',
+          code: err?.code || 'UPLOAD_FAILED',
+        });
+      }
+    }
+
+    if (action === 'ai_autofill') {
+      const parsed = adminAiAutofillSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Invalid image payload for AI autofill.',
+        });
+      }
+      try {
+        const result = await extractProductDraftFromImage(parsed.data);
+        return res.status(200).json({ ok: true, ...result });
+      } catch (err) {
+        const statusCode =
+          err?.code === 'AI_NOT_CONFIGURED'
+            ? 503
+            : err?.code === 'AI_CREDITS_REQUIRED'
+              ? 402
+              : 502;
+        console.error('[admin/catalog ai_autofill] Error:', err?.message || err);
+        return res.status(statusCode).json({
+          error: err?.message || 'AI product autofill failed.',
+          code: err?.code || 'AI_AUTOFILL_FAILED',
+          recoveryUrl: err?.recoveryUrl || undefined,
+        });
+      }
+    }
+
+    if (action === 'create_product') {
+      const parsed = adminCreateProductSchema.safeParse(req.body?.product ?? req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Validation failed for new product.',
+          issues: parsed.error.issues,
+        });
+      }
+
+      const input = parsed.data;
+      const slug = input.slug || toProductSlug(input.name);
+      const skuPrefixRaw =
+        input.skuPrefix ||
+        `PRD-${slug.replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 4) || 'NEW'}`;
+      const skuPrefix = skuPrefixRaw.startsWith('PRD-') ? skuPrefixRaw : `PRD-${skuPrefixRaw}`;
+      const posterImage = input.posterImage || input.image;
+
+      try {
+        const existing = await db
+          .select({ id: productsTable.id, slug: productsTable.slug, skuPrefix: productsTable.skuPrefix })
+          .from(productsTable);
+        if (existing.some((p) => p.id === slug || p.slug === slug)) {
+          return res.status(409).json({
+            error: `A product with slug "${slug}" already exists. Change the slug or product name.`,
+          });
+        }
+        const safePrefix = existing.some((p) => p.skuPrefix === skuPrefix)
+          ? `${skuPrefix.slice(0, 11)}-${Date.now().toString(36).slice(-4).toUpperCase()}`
+          : skuPrefix;
+
+        await db.transaction(async (tx) => {
+          const now = new Date();
+          const expiresAt = new Date(now);
+          expiresAt.setMonth(expiresAt.getMonth() + input.shelfLifeMonths);
+
+          await tx.insert(productsTable).values({
+            id: slug,
+            slug,
+            skuPrefix: safePrefix,
+            name: input.name,
+            category: input.category,
+            filterCategory: input.filterCategory,
+            hsnCode: input.hsnCode,
+            gstRatePercent: input.gstRatePercent,
+            shelfLifeMonths: input.shelfLifeMonths,
+            tagline: input.tagline,
+            description: input.description,
+            image: input.image,
+            posterImage,
+            ingredients: input.ingredients,
+            storage: input.storage,
+            sensoryNote: input.sensoryNote || null,
+            badge: input.badge || null,
+            applicationsJson: input.applications,
+            b2bEnabled: input.b2bEnabled,
+            isActive: input.isActive,
+          });
+
+          for (const variant of input.variants) {
+            const safeMrp = Math.max(variant.mrpPaise, variant.pricePaise);
+            const sku = `${safePrefix}-${variant.weightGrams}`;
+            const [insertedVar] = await tx
+              .insert(productVariantsTable)
+              .values({
+                productId: slug,
+                sku,
+                weightLabel: variant.weightLabel,
+                weightGrams: variant.weightGrams,
+                pricePaise: variant.pricePaise,
+                mrpPaise: safeMrp,
+                b2bMinQty: variant.b2bMinQty,
+                isActive: variant.isActive,
+              })
+              .returning({ id: productVariantsTable.id });
+
+            if (insertedVar) {
+              await tx.insert(inventoryBatchesTable).values({
+                variantId: insertedVar.id,
+                batchCode: `BATCH-${sku}`,
+                manufacturedAt: now,
+                expiresAt,
+                qtyAvailable: variant.qtyAvailable,
+                qtyReserved: 0,
+              });
+            }
+          }
+        });
+
+        const catalog = await loadFullCatalog(db);
+        const created = catalog.find((p) => p.id === slug) || null;
+        return res.status(201).json({ ok: true, created, products: catalog });
+      } catch (err) {
+        console.error('[admin/catalog create_product] Error:', err?.message || err);
+        return res.status(500).json({ error: 'Unable to create product in database.' });
+      }
+    }
+
     return res.status(400).json({ error: 'Unsupported catalog action.' });
   }
 

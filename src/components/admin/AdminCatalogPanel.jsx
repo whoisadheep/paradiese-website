@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, Save, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, RefreshCw, Save, Search } from 'lucide-react';
+import AdminAddProductModal from './AdminAddProductModal';
 import { paiseToRupeesInput, rupeesInputToPaise } from './adminFormatters';
 
 function ProductAdminCard({ product, onSaveProduct }) {
@@ -241,9 +242,19 @@ function ProductAdminCard({ product, onSaveProduct }) {
   );
 }
 
-export default function AdminCatalogPanel({ products, onSaveProduct, onSyncCatalog, syncing }) {
+export default function AdminCatalogPanel({
+  products,
+  onSaveProduct,
+  onSyncCatalog,
+  onUploadImage,
+  onAiAutofill,
+  onCreateProduct,
+  capabilities,
+  syncing,
+}) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState('ALL');
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -305,16 +316,36 @@ export default function AdminCatalogPanel({ products, onSaveProduct, onSyncCatal
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onSyncCatalog}
-          disabled={syncing}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ivory hover:bg-forest hover:text-cream disabled:opacity-50 border border-forest/20 px-4 py-2 text-xs font-semibold text-forest transition-colors cursor-pointer shrink-0"
-        >
-          <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
-          {syncing ? 'Syncing...' : 'Sync Catalog to DB'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-forest hover:bg-forest-deep text-cream px-4 py-2 text-xs font-semibold transition-colors cursor-pointer shrink-0 shadow-xs"
+          >
+            <Plus size={14} />
+            Add New Product
+          </button>
+
+          <button
+            type="button"
+            onClick={onSyncCatalog}
+            disabled={syncing}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ivory hover:bg-forest hover:text-cream disabled:opacity-50 border border-forest/20 px-4 py-2 text-xs font-semibold text-forest transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+            {syncing ? 'Syncing...' : 'Sync Catalog to DB'}
+          </button>
+        </div>
       </div>
+
+      <AdminAddProductModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onUploadImage={onUploadImage}
+        onAiAutofill={onAiAutofill}
+        onCreateProduct={onCreateProduct}
+        capabilities={capabilities}
+      />
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center text-sm text-muted">

@@ -7,6 +7,7 @@ import {
   boolean,
   timestamp,
   uniqueIndex,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 
 export const productsTable = pgTable('products', {
@@ -23,6 +24,11 @@ export const productsTable = pgTable('products', {
   description: text('description').notNull(),
   image: varchar('image', { length: 255 }).notNull(),
   posterImage: varchar('poster_image', { length: 255 }).notNull(),
+  ingredients: text('ingredients'),
+  storage: text('storage'),
+  sensoryNote: varchar('sensory_note', { length: 240 }),
+  badge: varchar('badge', { length: 60 }),
+  applicationsJson: jsonb('applications_json'),
   b2bEnabled: boolean('b2b_enabled').notNull().default(true),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

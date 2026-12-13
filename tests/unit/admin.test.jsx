@@ -29,10 +29,22 @@ import {
   rupeesInputToPaise,
   sanitizeCsvCell,
 } from '../../src/components/admin/adminFormatters.js';
+import {
+  isStorageConfigured,
+  stripBase64Prefix,
+  uploadProductImage,
+} from '../../src/lib/commerce/storage.js';
+import {
+  extractProductDraftFromImage,
+  isAiAutofillConfigured,
+  normalizeAiDraft,
+} from '../../src/lib/commerce/aiAutofill.js';
+import { buildProductJsonLd } from '../../src/lib/commerce/seo.js';
+import { brandInfo, products as fallbackProducts } from '../../src/data/products.js';
 import { CartProvider } from '../../src/context/CartContext';
+import AdminCatalogPanel from '../../src/components/admin/AdminCatalogPanel';
 import ProductCard from '../../src/components/ProductCard';
 import AdminPage from '../../src/pages/AdminPage';
-import { products as fallbackProducts } from '../../src/data/products.js';
 
 function createRes() {
   const headers = {};
@@ -64,6 +76,10 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
     mockGetDb.mockReturnValue(null);
     delete process.env.ADMIN_PASSWORD;
     delete process.env.AUTH_SECRET;
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.NEON_AI_GATEWAY_TOKEN;
     clearFailedLogins('198.51.100.7');
   });
 
@@ -596,5 +612,280 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
 
     const btn = screen.getByRole('button', { name: /Out of Stock/i });
     expect(btn).toBeDisabled();
+  });
+
+  it('fails closed for Neon Storage & AI Autofill when keys unset and sanitizes AI JSON drafts', async () => {
+    expect(isStorageConfigured()).toBe(false);
+    expect(isAiAutofillConfigured()).toBe(false);
+
+    await expect(
+      uploadProductImage({ base64Data: 'AAAA', mimeType: 'image/webp' })
+    ).rejects.toMatchObject({ code: 'STORAGE_NOT_CONFIGURED' });
+
+    await expect(
+      extractProductDraftFromImage({ base64Data: 'AAAA', mimeType: 'image/webp' })
+    ).rejects.toMatchObject({ code: 'AI_NOT_CONFIGURED' });
+
+    expect(stripBase64Prefix('data:image/webp;base64,UklGRh4=')).toBe('UklGRh4=');
+
+    const clean = normalizeAiDraft({
+      name: '<script>alert(1)</script>Turmeric Powder',
+      filterCategory: 'spice',
+      hsnCode: '091030',
+      tagline: '<b>Golden warmth</b> for curries',
+      variants: [{ weightLabel: '100 g', weightGrams: 100, priceRupees: 150, mrpRupees: 100 }],
+    });
+    expect(clean.name).not.toContain('<');
+    expect(clean.name).not.toContain('>');
+    expect(clean.name).toContain('Turmeric Powder');
+    expect(clean.slug).toBe('scriptalert-1-scriptturmeric-powder');
+    expect(clean.variants[0].mrpPaise).toBeGreaterThanOrEqual(clean.variants[0].pricePaise);
+
+    // Mock Gemini REST endpoint cleanly
+    process.env.GEMINI_API_KEY = 'fake-gemini-key';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      name: 'Spinach Powder',
+                      filterCategory: 'vegetable',
+                      category: 'Vegetable Powder',
+                      hsnCode: '071290',
+                      tagline: 'Rich iron-packed green leaf powder',
+                      description: 'Gently dried fresh spinach leaves milled fine.',
+                      ingredients: '100% Pure Dehydrated Spinach',
+                      applications: ['Smoothies', 'Parathas'],
+                      skuPrefix: 'SPN',
+                      variants: [{ weightLabel: '100 g', weightGrams: 100, priceRupees: 149, mrpRupees: 179 }],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      }))
+    );
+
+    const extracted = await extractProductDraftFromImage({
+      base64Data: 'data:image/webp;base64,UklGRh4=',
+      mimeType: 'image/webp',
+    });
+    expect(extracted.provider).toContain('gemini:');
+    expect(extracted.draft.name).toBe('Spinach Powder');
+    expect(extracted.draft.skuPrefix).toBe('PRD-SPN');
+    expect(extracted.draft.variants[0].pricePaise).toBe(14900);
+  });
+
+  it('creates new custom products transactionally via POST /api/admin/catalog and rejects duplicates', async () => {
+    process.env.ADMIN_PASSWORD = 'ParadieseStrongAdmin!2026';
+    const { token } = createAdminSessionToken();
+    const cookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`;
+
+    const insertedTables = [];
+    const fakeTx = {
+      insert: () => ({
+        values: (row) => {
+          insertedTables.push(row);
+          return {
+            returning: async () => [{ id: 88 }],
+          };
+        },
+      }),
+    };
+
+    const existingList = [{ id: 'tomato-powder', slug: 'tomato-powder', skuPrefix: 'PRD-TOM' }];
+    let createdInCatalog = false;
+    let selectPhase = 0;
+
+    mockGetDb.mockReturnValue({
+      select: () => ({
+        from: () => {
+          selectPhase += 1;
+          if (!createdInCatalog && selectPhase === 1) {
+            return Promise.resolve(existingList);
+          }
+          if (selectPhase % 3 === 2) {
+            return {
+              orderBy: async () => [
+                {
+                  id: 'spinach-powder',
+                  slug: 'spinach-powder',
+                  name: 'Spinach Powder',
+                  category: 'Vegetable Powder',
+                  isActive: true,
+                  b2bEnabled: true,
+                },
+              ],
+            };
+          }
+          if (selectPhase % 3 === 0) {
+            return {
+              orderBy: async () => [
+                {
+                  id: 88,
+                  productId: 'spinach-powder',
+                  sku: 'PRD-SPN-100',
+                  weightLabel: '100 g',
+                  weightGrams: 100,
+                  pricePaise: 14900,
+                  mrpPaise: 17900,
+                  isActive: true,
+                },
+              ],
+            };
+          }
+          return Promise.resolve([{ id: 1, variantId: 88, qtyAvailable: 75, qtyReserved: 0 }]);
+        },
+      }),
+      transaction: async (cb) => {
+        createdInCatalog = true;
+        return cb(fakeTx);
+      },
+    });
+
+    const dupRes = createRes();
+    await adminCatalogHandler(
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: {
+          action: 'create_product',
+          product: {
+            name: 'Tomato Powder',
+            slug: 'tomato-powder',
+            filterCategory: 'vegetable',
+            category: 'Vegetable Powder',
+            hsnCode: '071290',
+            tagline: 'Duplicate product slug',
+            description: 'Duplicate slug should be rejected cleanly.',
+            image: 'https://br-dark-wind-biyhz5cr.storage.c-5.ap-southeast-1.aws.neon.tech/product-images/t.webp',
+            variants: [
+              { weightLabel: '100 g', weightGrams: 100, pricePaise: 12900, mrpPaise: 14900, qtyAvailable: 50 },
+            ],
+          },
+        },
+      },
+      dupRes
+    );
+    expect(dupRes.getStatus()).toBe(409);
+
+    selectPhase = 0;
+    const okRes = createRes();
+    await adminCatalogHandler(
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: {
+          action: 'create_product',
+          product: {
+            name: 'Spinach Powder',
+            slug: 'spinach-powder',
+            skuPrefix: 'PRD-SPN',
+            filterCategory: 'vegetable',
+            category: 'Vegetable Powder',
+            hsnCode: '071290',
+            tagline: 'Vibrant iron-rich spinach leaf powder',
+            description: 'Dehydrated leafy greens ready for smoothies, dals, and rotis.',
+            image: 'https://br-dark-wind-biyhz5cr.storage.c-5.ap-southeast-1.aws.neon.tech/product-images/spn.webp',
+            variants: [
+              { weightLabel: '100 g', weightGrams: 100, pricePaise: 14900, mrpPaise: 17900, qtyAvailable: 75 },
+            ],
+          },
+        },
+      },
+      okRes
+    );
+    expect(okRes.getStatus()).toBe(201);
+    expect(insertedTables.some((r) => r.sku === 'PRD-SPN-100')).toBe(true);
+    expect(insertedTables.some((r) => r.qtyAvailable === 75)).toBe(true);
+  });
+
+  it('keeps HTTPS Neon Storage image URLs intact in JSON-LD SEO schema', () => {
+    const url = 'https://br-dark-wind-biyhz5cr.storage.c-5.ap-southeast-1.aws.neon.tech/product-images/spinach.webp';
+    const ld = buildProductJsonLd(
+      {
+        ...fallbackProducts[0],
+        image: url,
+        posterImage: url,
+      },
+      brandInfo
+    );
+    expect(ld.image).toBe(url);
+  });
+
+  it('supports uploading photo, AI autofilling fields, and publishing via AdminAddProductModal', async () => {
+    const onUploadImage = vi.fn(async () => ({
+      ok: true,
+      url: 'https://br-dark-wind-biyhz5cr.storage.c-5.ap-southeast-1.aws.neon.tech/product-images/turmeric.webp',
+    }));
+    const onAiAutofill = vi.fn(async () => ({
+      ok: true,
+      draft: {
+        name: 'Salem Turmeric Powder',
+        slug: 'salem-turmeric-powder',
+        skuPrefix: 'PRD-TRM',
+        filterCategory: 'spice',
+        category: 'Spice Powder',
+        hsnCode: '091030',
+        gstRatePercent: 5,
+        shelfLifeMonths: 12,
+        tagline: 'High-curcumin single-origin golden haldi',
+        badge: 'New Launch',
+        sensoryNote: 'Earthy, warm golden colour',
+        description: 'Pure dehydrated Salem turmeric roots finely milled for daily tadka and immunity.',
+        ingredients: '100% Pure Salem Turmeric Root',
+        storage: 'Store cool & dry',
+        applications: ['Curries', 'Golden Milk'],
+        variants: [{ weightLabel: '100 g', weightGrams: 100, pricePaise: 13900, mrpPaise: 16900, qtyAvailable: 60, isActive: true }],
+      },
+    }));
+    const onCreateProduct = vi.fn(async () => ({ ok: true }));
+
+    render(
+      <AdminCatalogPanel
+        products={[]}
+        onSaveProduct={vi.fn()}
+        onSyncCatalog={vi.fn()}
+        onUploadImage={onUploadImage}
+        onAiAutofill={onAiAutofill}
+        onCreateProduct={onCreateProduct}
+        capabilities={{ storageConfigured: true, aiConfigured: true }}
+        syncing={false}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Add New Product/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText(/Upload product photo/i);
+    const fakeFile = new File(['hello-webp'], 'turmeric.webp', { type: 'image/webp' });
+    fireEvent.change(fileInput, { target: { files: [fakeFile] } });
+
+    await waitFor(() => {
+      expect(onUploadImage).toHaveBeenCalledTimes(1);
+      expect(onAiAutofill).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText(/Product Name/i)).toHaveValue('Salem Turmeric Powder');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Publish Product Live/i }));
+    await waitFor(() => {
+      expect(onCreateProduct).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Salem Turmeric Powder',
+          slug: 'salem-turmeric-powder',
+          skuPrefix: 'PRD-TRM',
+          hsnCode: '091030',
+        })
+      );
+    });
   });
 });

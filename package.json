@@ -15,6 +15,7 @@
     "db:seed": "node --env-file=.env src/db/seed.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@vercel/functions": "^3.12.2",
     "drizzle-orm": "^0.45.4",
     "lenis": "^1.3.27",

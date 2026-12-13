@@ -92,7 +92,7 @@ export default function ProductCard({ product }) {
             </span>
             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-dark/80 shrink-0">
               <Star size={11} className="fill-gold text-gold" />
-              {product.rating.toFixed(1)}
+              {(product.rating ?? 5.0).toFixed(1)}
             </span>
           </div>
 

@@ -37,6 +37,11 @@ export async function seedCatalog() {
         description: product.description,
         image: product.image,
         posterImage: product.posterImage,
+        ingredients: product.ingredients,
+        storage: product.storage,
+        sensoryNote: product.sensoryNote || null,
+        badge: product.badge || null,
+        applicationsJson: product.applications || [],
         b2bEnabled: product.b2bEnabled,
         isActive: true,
       })
@@ -49,6 +54,11 @@ export async function seedCatalog() {
           hsnCode: product.hsnCode,
           gstRatePercent: product.gstRatePercent,
           description: product.description,
+          ingredients: product.ingredients,
+          storage: product.storage,
+          sensoryNote: product.sensoryNote || null,
+          badge: product.badge || null,
+          applicationsJson: product.applications || [],
           updatedAt: now,
         },
       });

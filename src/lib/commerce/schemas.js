@@ -218,3 +218,87 @@ export const storeSettingsUpdateSchema = z.object({
   heroBannerNote: sanitizedString(4, 160),
   maintenanceMode: z.boolean(),
 });
+
+const safeAssetUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine(
+    (val) =>
+      val.startsWith('/images/') ||
+      val.startsWith('https://'),
+    'Product image must be a verified HTTPS or site /images/ URL.'
+  );
+
+export const adminImageUploadSchema = z.object({
+  fileName: sanitizedString(1, 120).optional().default('product.webp'),
+  mimeType: z.enum(['image/webp', 'image/jpeg', 'image/png']),
+  // ~2.8MB base64 covers 2MB decoded image cleanly inside Vercel body limits
+  base64Data: z.string().min(16).max(3_200_000),
+});
+
+export const adminAiAutofillSchema = z.object({
+  mimeType: z.enum(['image/webp', 'image/jpeg', 'image/png']),
+  base64Data: z.string().min(16).max(3_200_000),
+  hintName: sanitizedString(0, 120).optional().default(''),
+});
+
+export const adminCreateProductSchema = z.object({
+  name: sanitizedString(2, 160),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug may only contain lowercase letters, numbers, and hyphens.')
+    .max(80)
+    .optional(),
+  skuPrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{2,16}$/, 'SKU prefix must be 2–16 uppercase letters/numbers.')
+    .optional(),
+  filterCategory: z.enum(['vegetable', 'spice', 'superfood']),
+  category: sanitizedString(2, 80),
+  hsnCode: z.string().trim().regex(/^[0-9]{4,10}$/, 'Enter valid 4–10 digit HSN code.'),
+  gstRatePercent: z.number().int().min(0).max(28).default(5),
+  shelfLifeMonths: z.number().int().min(1).max(60).default(12),
+  tagline: sanitizedString(4, 160),
+  description: sanitizedString(10, 2000),
+  ingredients: sanitizedString(2, 400).optional().default('100% Pure Dehydrated Produce'),
+  storage: sanitizedString(2, 300)
+    .optional()
+    .default('Store in a cool, dry place away from moisture; reseal pouch tightly.'),
+  sensoryNote: z.preprocess(
+    (v) => (typeof v === 'string' ? sanitizePlainText(v, 240) : ''),
+    z.string().max(240).default('')
+  ),
+  badge: z.preprocess(
+    (v) => (typeof v === 'string' ? sanitizePlainText(v, 60) : ''),
+    z.string().max(60).default('')
+  ),
+  applications: z
+    .array(sanitizedString(1, 60))
+    .max(10)
+    .optional()
+    .default(['Curries', 'Seasoning', 'Everyday Cooking']),
+  image: safeAssetUrlSchema,
+  posterImage: safeAssetUrlSchema.optional(),
+  b2bEnabled: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+  variants: z
+    .array(
+      z.object({
+        weightLabel: sanitizedString(2, 24),
+        weightGrams: z.number().int().min(10).max(50000),
+        pricePaise: z.number().int().min(100).max(10_000_000),
+        mrpPaise: z.number().int().min(100).max(10_000_000),
+        qtyAvailable: z.number().int().min(0).max(100_000).default(100),
+        b2bMinQty: z.number().int().min(1).max(1000).default(5),
+        isActive: z.boolean().default(true),
+      })
+    )
+    .min(1)
+    .max(6),
+});

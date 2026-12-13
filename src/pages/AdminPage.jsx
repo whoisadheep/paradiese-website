@@ -73,6 +73,10 @@ export default function AdminPage() {
   const [b2bEnquiries, setB2bEnquiries] = useState([]);
   const [webhooks, setWebhooks] = useState([]);
   const [catalog, setCatalog] = useState([]);
+  const [catalogCapabilities, setCatalogCapabilities] = useState({
+    storageConfigured: true,
+    aiConfigured: true,
+  });
   const [settings, setSettings] = useState(DEFAULT_STORE_SETTINGS);
 
   const showToast = useCallback((type, text) => {
@@ -168,6 +172,9 @@ export default function AdminPage() {
 
       if (catalogRes.ok && catalogJson) {
         setCatalog(catalogJson.products || []);
+        if (catalogJson.capabilities) {
+          setCatalogCapabilities(catalogJson.capabilities);
+        }
       }
 
       if (settingsRes.ok && settingsJson?.settings) {
@@ -298,33 +305,64 @@ export default function AdminPage() {
     }
   };
 
-  const handleSyncCatalog = async () => {
-    setSyncing(true);
+  const postCatalogAction = async (body) => {
     try {
       const res = await fetch('/api/admin/catalog', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_sync' }),
+        body: JSON.stringify(body),
       });
       if (res.status === 401) {
         handleUnauthorized();
-        return;
+        return { ok: false, error: 'Session expired. Sign in again.' };
       }
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showToast('error', data?.error || 'Catalog sync failed.');
+        return {
+          ok: false,
+          error: data?.error || 'Catalog request failed.',
+          code: data?.code,
+        };
+      }
+      return data || { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error reaching catalog server.' };
+    }
+  };
+
+  const handleSyncCatalog = async () => {
+    setSyncing(true);
+    try {
+      const data = await postCatalogAction({ action: 'seed_sync' });
+      if (!data.ok) {
+        showToast('error', data.error || 'Catalog sync failed.');
         return;
       }
-      if (Array.isArray(data?.products)) {
-        setCatalog(data.products);
-      }
-      showToast('success', '15 catalog staples & stock batches synced with Neon Postgres.');
+      if (Array.isArray(data.products)) setCatalog(data.products);
+      if (data.capabilities) setCatalogCapabilities(data.capabilities);
+      showToast('success', 'Catalog staples & stock batches synced with Neon Postgres.');
       await refreshStore();
-    } catch {
-      showToast('error', 'Catalog sync network error.');
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleUploadImage = (payload) =>
+    postCatalogAction({ action: 'upload_image', ...payload });
+
+  const handleAiAutofill = (payload) =>
+    postCatalogAction({ action: 'ai_autofill', ...payload });
+
+  const handleCreateProduct = async (productPayload) => {
+    const data = await postCatalogAction({ action: 'create_product', product: productPayload });
+    if (!data.ok) {
+      showToast('error', data.error || 'Could not create product.');
+      return data;
+    }
+    if (Array.isArray(data.products)) setCatalog(data.products);
+    showToast('success', `${productPayload.name} published live to website!`);
+    await refreshStore();
+    return data;
   };
 
   const handleSaveSettings = async (payload) => {
@@ -881,6 +919,10 @@ export default function AdminPage() {
             products={catalog}
             onSaveProduct={handleSaveProduct}
             onSyncCatalog={handleSyncCatalog}
+            onUploadImage={handleUploadImage}
+            onAiAutofill={handleAiAutofill}
+            onCreateProduct={handleCreateProduct}
+            capabilities={catalogCapabilities}
             syncing={syncing}
           />
         )}
