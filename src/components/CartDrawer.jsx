@@ -16,7 +16,8 @@ import {
 import { Link } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
 import { useCart } from '../context/cartStore';
-import { brandInfo, products } from '../data/products';
+import { useStore } from '../context/StoreContext';
+import { brandInfo } from '../data/products';
 import { calculateOrderTotals, formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
 import { setBodyScrollLocked } from '../lib/scrollLock';
@@ -24,8 +25,13 @@ import { setBodyScrollLocked } from '../lib/scrollLock';
 export default function CartDrawer({ open, onClose }) {
   const lenis = useLenis();
   const { items, itemCount, summary, addItem, updateQuantity, removeItem, clearCart } = useCart();
+  const { products, settings } = useStore();
   const [pincode, setPincode] = useState('');
   const [pincodeMessage, setPincodeMessage] = useState(null);
+  const freeThreshold =
+    settings.freeShippingThresholdPaise ?? brandInfo.freeShippingThresholdPaise;
+  const stdShipping = settings.standardShippingPaise ?? brandInfo.standardShippingPaise;
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
 
   useEffect(() => {
     setBodyScrollLocked('cart-drawer', open, lenis);
@@ -45,26 +51,29 @@ export default function CartDrawer({ open, onClose }) {
   const smartAddOns = useMemo(() => {
     const existingIds = new Set(items.map((i) => i.productId));
     return products
-      .filter((p) => !existingIds.has(p.id) && p.variants[0].pricePaise <= 16000)
+      .filter((p) => !existingIds.has(p.id) && p.variants[0]?.inStock !== false && p.variants[0]?.pricePaise <= 16000)
       .slice(0, 3);
-  }, [items]);
+  }, [items, products]);
 
   const { shippingPaise, grandTotalPaise: finalTotalPaise } = useMemo(
     () =>
       calculateOrderTotals(items, {
-        freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
-        standardShippingPaise: brandInfo.standardShippingPaise,
+        freeShippingThresholdPaise: freeThreshold,
+        standardShippingPaise: stdShipping,
         gstInclusive: true,
         isInterState: false,
       }),
-    [items]
+    [items, freeThreshold, stdShipping]
   );
 
   if (typeof document === 'undefined') return null;
 
-  const threshold = brandInfo.freeShippingThresholdPaise;
-  const remainingForFreeShipping = Math.max(0, threshold - summary.subtotalPaise);
-  const progressPercent = Math.min(100, Math.round((summary.subtotalPaise / threshold) * 100));
+  const threshold = freeThreshold || 99900;
+  const remainingForFreeShipping = Math.max(0, freeThreshold - summary.subtotalPaise);
+  const progressPercent =
+    freeThreshold === 0
+      ? 100
+      : Math.min(100, Math.round((summary.subtotalPaise / threshold) * 100));
 
   const handleCheckPincode = (e) => {
     e.preventDefault();
@@ -97,7 +106,7 @@ export default function CartDrawer({ open, onClose }) {
         shippingPaise === 0 ? 'FREE' : formatInr(shippingPaise)
       }\nTotal (incl. GST): ${formatInr(finalTotalPaise)}${pinLine}`
     );
-    window.open(`https://wa.me/${brandInfo.whatsapp}?text=${msg}`, '_blank');
+    window.open(`https://wa.me/${supportWhatsapp}?text=${msg}`, '_blank');
   };
 
   return createPortal(

@@ -19,7 +19,8 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useLenis } from 'lenis/react';
-import { brandInfo, comboBundles, products } from '../data/products';
+import { brandInfo, comboBundles } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/cartStore';
 import { calculatePer100gPaise, formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
@@ -43,10 +44,15 @@ export default function ProductDetailPage({ onOpenCart }) {
 function ProductDetailContent({ slug, onOpenCart }) {
   const lenis = useLenis();
   const { addItem } = useCart();
+  const { products, settings } = useStore();
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
+  const supportEmail = settings.supportEmail || brandInfo.email;
+  const freeThreshold =
+    settings.freeShippingThresholdPaise ?? brandInfo.freeShippingThresholdPaise;
 
   const product = useMemo(
     () => products.find((p) => p.slug === slug || p.id === slug) || null,
-    [slug]
+    [slug, products]
   );
 
   const [selectedSize, setSelectedSize] = useState('500 g');
@@ -82,7 +88,7 @@ function ProductDetailContent({ slug, onOpenCart }) {
       (p) => p.id !== product.id && p.filterCategory !== product.filterCategory
     );
     return [...sameCategory, ...others].slice(0, 4);
-  }, [product]);
+  }, [product, products]);
 
   const matchingBundle = useMemo(() => {
     if (!product) return null;
@@ -124,7 +130,10 @@ function ProductDetailContent({ slug, onOpenCart }) {
   const jsonLdPayload = safeJsonLdStringify(buildProductJsonLd(product, brandInfo));
   const deliveryWindow = getEstimatedDeliveryRange();
 
+  const isOutOfStock = activeVariant?.inStock === false;
+
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addItem({
       productId: product.id,
       sku: activeVariant.sku,
@@ -152,11 +161,11 @@ function ProductDetailContent({ slug, onOpenCart }) {
     });
   };
 
-  const whatsappUrl = `https://wa.me/${brandInfo.whatsapp}?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(
     `Hello Paradiese, I would like to enquire about ${product.name} (${selectedSize} — SKU ${activeVariant.sku}, Qty ${quantity}).`
   )}`;
 
-  const mailUrl = `mailto:${brandInfo.email}?subject=${encodeURIComponent(
+  const mailUrl = `mailto:${supportEmail}?subject=${encodeURIComponent(
     `Enquiry for ${product.name} (${selectedSize})`
   )}`;
 
@@ -407,12 +416,19 @@ function ProductDetailContent({ slug, onOpenCart }) {
 
               <button
                 type="button"
+                disabled={isOutOfStock}
                 onClick={handleAddToCart}
-                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-full py-3.5 px-7 text-sm sm:text-base font-semibold transition-all shadow-sm cursor-pointer ${
-                  added ? 'bg-leaf text-white' : 'bg-forest hover:bg-forest-deep text-cream'
+                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-full py-3.5 px-7 text-sm sm:text-base font-semibold transition-all shadow-sm ${
+                  isOutOfStock
+                    ? 'bg-cream text-muted border border-forest/15 cursor-not-allowed'
+                    : added
+                      ? 'bg-leaf text-white cursor-pointer'
+                      : 'bg-forest hover:bg-forest-deep text-cream cursor-pointer'
                 }`}
               >
-                {added ? (
+                {isOutOfStock ? (
+                  <>Currently Out of Stock ({selectedSize})</>
+                ) : added ? (
                   <>
                     <Check size={18} strokeWidth={2.5} />
                     Added {quantity} × {selectedSize} to Cart
@@ -462,7 +478,7 @@ function ProductDetailContent({ slug, onOpenCart }) {
                   Estimated arrival: <strong className="text-forest">{deliveryWindow}</strong>
                 </span>
                 <span className="text-[11px] text-muted">
-                  Free delivery above {formatInr(brandInfo.freeShippingThresholdPaise)}
+                  Free delivery above {formatInr(freeThreshold)}
                 </span>
               </div>
 
@@ -637,13 +653,24 @@ function ProductDetailContent({ slug, onOpenCart }) {
         </div>
         <button
           type="button"
+          disabled={isOutOfStock}
           onClick={handleAddToCart}
-          className={`flex-1 max-w-[200px] inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 px-4 text-xs font-semibold shadow-sm cursor-pointer ${
-            added ? 'bg-leaf text-white' : 'bg-forest text-cream'
+          className={`flex-1 max-w-[200px] inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 px-4 text-xs font-semibold shadow-sm ${
+            isOutOfStock
+              ? 'bg-cream text-muted border border-forest/15 cursor-not-allowed'
+              : added
+                ? 'bg-leaf text-white cursor-pointer'
+                : 'bg-forest text-cream cursor-pointer'
           }`}
         >
-          {added ? <Check size={15} /> : <ShoppingBag size={15} />}
-          {added ? 'Added!' : 'Add to Cart'}
+          {isOutOfStock ? (
+            'Out of Stock'
+          ) : (
+            <>
+              {added ? <Check size={15} /> : <ShoppingBag size={15} />}
+              {added ? 'Added!' : 'Add to Cart'}
+            </>
+          )}
         </button>
       </div>
     </article>

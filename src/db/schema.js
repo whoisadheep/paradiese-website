@@ -88,7 +88,11 @@ export const ordersTable = pgTable('orders', {
   fulfillmentStatus: varchar('fulfillment_status', { length: 32 }).notNull().default('UNFULFILLED'),
   razorpayOrderId: varchar('razorpay_order_id', { length: 80 }),
   razorpayPaymentId: varchar('razorpay_payment_id', { length: 80 }),
+  courierName: varchar('courier_name', { length: 80 }),
+  trackingNumber: varchar('tracking_number', { length: 80 }),
+  adminNotes: text('admin_notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const orderItemsTable = pgTable('order_items', {
@@ -130,4 +134,19 @@ export const b2bEnquiriesTable = pgTable('b2b_enquiries', {
   marketingConsent: boolean('marketing_consent').notNull().default(false),
   status: varchar('status', { length: 32 }).notNull().default('NEW'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const storeSettingsTable = pgTable('store_settings', {
+  id: varchar('id', { length: 32 }).primaryKey(),
+  announcementEnabled: boolean('announcement_enabled').notNull().default(true),
+  announcementText: varchar('announcement_text', { length: 220 }).notNull(),
+  freeShippingThresholdPaise: integer('free_shipping_threshold_paise').notNull().default(99900),
+  standardShippingPaise: integer('standard_shipping_paise').notNull().default(6000),
+  supportWhatsapp: varchar('support_whatsapp', { length: 24 }).notNull(),
+  supportEmail: varchar('support_email', { length: 160 }).notNull(),
+  showGstin: boolean('show_gstin').notNull().default(false),
+  gstin: varchar('gstin', { length: 24 }).notNull(),
+  heroBannerNote: varchar('hero_banner_note', { length: 160 }).notNull(),
+  maintenanceMode: boolean('maintenance_mode').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

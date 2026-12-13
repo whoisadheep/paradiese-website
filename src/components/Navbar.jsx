@@ -15,9 +15,10 @@ import {
   Truck,
 } from 'lucide-react';
 import { useLenis } from 'lenis/react';
-import { navLinks, brandInfo, products } from '../data/products';
+import { navLinks, brandInfo } from '../data/products';
 import { useScrollPosition } from '../hooks/useScrollReveal';
 import { useCart } from '../context/cartStore';
+import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 import { setBodyScrollLocked } from '../lib/scrollLock';
@@ -27,6 +28,14 @@ export default function Navbar({ onOpenCart }) {
   const navigate = useNavigate();
   const scrolled = useScrollPosition();
   const { itemCount } = useCart();
+  const { products, settings } = useStore();
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
+  const supportEmail = settings.supportEmail || brandInfo.email;
+  const freeThreshold =
+    settings.freeShippingThresholdPaise ?? brandInfo.freeShippingThresholdPaise;
+  const announcementText =
+    settings.announcementText ||
+    `Free shipping across India on orders above ${formatInr(freeThreshold)}`;
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -70,7 +79,7 @@ export default function Navbar({ onOpenCart }) {
           p.applications.some((a) => a.toLowerCase().includes(clean))
       )
       .slice(0, 8);
-  }, [searchQuery]);
+  }, [searchQuery, products]);
 
   return (
     <>
@@ -82,34 +91,44 @@ export default function Navbar({ onOpenCart }) {
         }`}
         role="banner"
       >
-        {/* Top Storefront Utility Strip */}
-        <div className="bg-forest-deep text-cream/90 text-[10px] sm:text-[11px] py-1.5 px-3 border-b border-forest-light/40">
-          <div className="mx-auto max-w-[1500px] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 truncate">
-              <Truck size={12} className="text-gold shrink-0" />
-              <span className="truncate font-medium">
-                Free shipping across India on orders above{' '}
-                <strong className="text-gold font-semibold">
-                  {formatInr(brandInfo.freeShippingThresholdPaise)}
-                </strong>
-              </span>
-            </div>
+        {settings.maintenanceMode && (
+          <div className="bg-amber-100 text-amber-950 text-[11px] font-medium py-1.5 px-3 text-center border-b border-amber-300">
+            Storefront Maintenance Notice: Online orders may pause briefly. Reach us on WhatsApp ({supportWhatsapp}) for urgent dispatch.
+          </div>
+        )}
 
-            <div className="hidden sm:flex items-center gap-4 shrink-0 text-cream/75">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={12} className="text-leaf" />
-                FSSAI Lic: {brandInfo.compliance.fssaiLicenseNumber}
-              </span>
-              <span>•</span>
-              <Link
-                to="/wholesale"
-                className="hover:text-gold transition-colors font-medium"
-              >
-                Wholesale & Bulk Supply →
-              </Link>
+        {/* Top Storefront Utility Strip */}
+        {settings.announcementEnabled && (
+          <div className="bg-forest-deep text-cream/90 text-[10px] sm:text-[11px] py-1.5 px-3 border-b border-forest-light/40">
+            <div className="mx-auto max-w-[1500px] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 truncate">
+                <Truck size={12} className="text-gold shrink-0" />
+                <span className="truncate font-medium">
+                  {announcementText}
+                  {settings.announcementText ===
+                    'Free shipping across India on orders above ₹999' &&
+                    freeThreshold !== 99900 && (
+                      <> ({formatInr(freeThreshold)} minimum)</>
+                    )}
+                </span>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-4 shrink-0 text-cream/75">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={12} className="text-leaf" />
+                  FSSAI Lic: {brandInfo.compliance.fssaiLicenseNumber}
+                </span>
+                <span>•</span>
+                <Link
+                  to="/wholesale"
+                  className="hover:text-gold transition-colors font-medium"
+                >
+                  Wholesale &amp; Bulk Supply →
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Main Storefront Multi-Page Navbar */}
         <div className="mx-auto max-w-[1500px] px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-4">
@@ -403,24 +422,24 @@ export default function Navbar({ onOpenCart }) {
                   </button>
 
                   <a
-                    href={`https://wa.me/${brandInfo.whatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`}
+                    href={`https://wa.me/${supportWhatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 w-full bg-[#25D366] text-white rounded-full py-3 text-xs font-semibold hover:bg-[#20BA5A] transition-all shadow-xs"
                   >
                     <MessageCircle size={16} />
-                    WhatsApp Us ({brandInfo.phone})
+                    WhatsApp Us ({supportWhatsapp})
                   </a>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-cream/80 text-xs text-muted flex flex-col gap-2 px-1">
                   <div className="flex items-center gap-2 text-dark/70">
                     <Phone size={13} className="text-forest" />
-                    <span>{brandInfo.phone}</span>
+                    <span>{supportWhatsapp}</span>
                   </div>
                   <div className="flex items-center gap-2 text-dark/70 break-all">
                     <Mail size={13} className="text-forest shrink-0" />
-                    <span className="text-[11px]">{brandInfo.email}</span>
+                    <span className="text-[11px]">{supportEmail}</span>
                   </div>
                 </div>
               </nav>

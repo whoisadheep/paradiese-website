@@ -2,86 +2,101 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { brandInfo } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 
-const POLICIES = {
-  privacy: {
-    title: 'Privacy Policy',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: '1. Data We Collect (DPDP Act Compliant)',
-        body: 'When you place an order, submit a B2B enquiry, or contact us, we collect only the details necessary to fulfill your request: full name, phone number, email address, delivery address, and optional GSTIN for business invoicing.',
-      },
-      {
-        heading: '2. Payment Security',
-        body: 'Online payments are processed securely by Razorpay using encrypted connections. Paradiese Sundry Crunchy does not store raw credit/debit card numbers or UPI PINs on our servers.',
-      },
-      {
-        heading: '3. Consent & Grievance Contact',
-        body: `Promotional messages are sent only with your explicit opt-in consent. For data access, correction, or deletion requests, email ${brandInfo.email} or call ${brandInfo.phone}.`,
-      },
-    ],
-  },
-  terms: {
-    title: 'Terms & Conditions',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: '1. General Storefront Terms',
-        body: `This website is operated by ${brandInfo.name} ${brandInfo.subname} (${brandInfo.headOffice.full}). All prices are listed in Indian Rupees (INR) inclusive of applicable 5% GST unless marked otherwise for wholesale.`,
-      },
-      {
-        heading: '2. Product Authenticity & Weight Accuracy',
-        body: 'All dehydrated vegetable powders, spice blends, and dehydrated fruit mixes are packed under FSSAI hygiene protocols in sealed barrier pouches. Net quantities conform to Legal Metrology standards.',
-      },
-      {
-        heading: '3. Governing Law',
-        body: 'All disputes arising from purchases on paradiesesundrycrunchy.com are governed by Indian law and subject to the jurisdiction of courts in Thane, Maharashtra.',
-      },
-    ],
-  },
-  shipping: {
-    title: 'Shipping & Delivery Policy',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: '1. Dispatch Timeline',
-        body: 'Orders placed before 2:00 PM IST are packed and dispatched within 24–48 business hours from our Bhiwandi, Maharashtra dispatch center (excluding Sundays and public holidays).',
-      },
-      {
-        heading: '2. Shipping Charges & Free Delivery',
-        body: `Orders of ${formatInr(brandInfo.freeShippingThresholdPaise)} or above qualify for FREE standard shipping across India. Orders below ${formatInr(brandInfo.freeShippingThresholdPaise)} carry a flat ${formatInr(brandInfo.standardShippingPaise)} shipping fee.`,
-      },
-      {
-        heading: '3. Delivery Estimates',
-        body: 'Metro and Tier-1 cities typically receive parcels within 2–4 business days; other serviceable PIN codes take 4–7 business days via partner couriers.',
-      },
-    ],
-  },
-  'refund-cancellation': {
-    title: 'Refund & Cancellation Policy',
-    updated: 'December 2026',
-    sections: [
-      {
-        heading: '1. Order Cancellation',
-        body: `Orders may be cancelled before dispatch by messaging us on WhatsApp (${brandInfo.phone}) or emailing ${brandInfo.email} with your Order Reference. Prepaid cancellations are refunded to the original payment method within 5–7 working days.`,
-      },
-      {
-        heading: '2. Food Safety Return & Replacement Guarantee',
-        body: 'Due to food hygiene standards, opened consumables cannot be returned. However, if your parcel arrives damaged, torn, leaking, with a wrong item, or past expiry, share unboxing photos within 48 hours of delivery for a free replacement or full refund.',
-      },
-      {
-        heading: '3. Refund Timelines',
-        body: 'Approved Razorpay refunds are initiated within 24 hours and credit back to your UPI/Bank/Card statement in 5–7 banking business days.',
-      },
-    ],
-  },
-};
+function buildPolicies(settings) {
+  const supportEmail = settings.supportEmail || brandInfo.email;
+  const supportPhone =
+    settings.supportWhatsapp && settings.supportWhatsapp !== brandInfo.whatsapp
+      ? `+91 ${settings.supportWhatsapp}`
+      : brandInfo.phone;
+  const freeThreshold =
+    settings.freeShippingThresholdPaise ?? brandInfo.freeShippingThresholdPaise;
+  const standardFee =
+    settings.standardShippingPaise ?? brandInfo.standardShippingPaise;
+
+  return {
+    privacy: {
+      title: 'Privacy Policy',
+      updated: 'December 2026',
+      sections: [
+        {
+          heading: '1. Data We Collect (DPDP Act Compliant)',
+          body: 'When you place an order, submit a B2B enquiry, or contact us, we collect only the details necessary to fulfill your request: full name, phone number, email address, delivery address, and optional GSTIN for business invoicing.',
+        },
+        {
+          heading: '2. Payment Security',
+          body: 'Online payments are processed securely by Razorpay using encrypted connections. Paradiese Sundry Crunchy does not store raw credit/debit card numbers or UPI PINs on our servers.',
+        },
+        {
+          heading: '3. Consent & Grievance Contact',
+          body: `Promotional messages are sent only with your explicit opt-in consent. For data access, correction, or deletion requests, email ${supportEmail} or call ${supportPhone}.`,
+        },
+      ],
+    },
+    terms: {
+      title: 'Terms & Conditions',
+      updated: 'December 2026',
+      sections: [
+        {
+          heading: '1. General Storefront Terms',
+          body: `This website is operated by ${brandInfo.name} ${brandInfo.subname} (${brandInfo.headOffice.full}). All prices are listed in Indian Rupees (INR) inclusive of applicable 5% GST unless marked otherwise for wholesale.`,
+        },
+        {
+          heading: '2. Product Authenticity & Weight Accuracy',
+          body: 'All dehydrated vegetable powders, spice blends, and dehydrated fruit mixes are packed under FSSAI hygiene protocols in sealed barrier pouches. Net quantities conform to Legal Metrology standards.',
+        },
+        {
+          heading: '3. Governing Law',
+          body: 'All disputes arising from purchases on paradiesesundrycrunchy.com are governed by Indian law and subject to the jurisdiction of courts in Thane, Maharashtra.',
+        },
+      ],
+    },
+    shipping: {
+      title: 'Shipping & Delivery Policy',
+      updated: 'December 2026',
+      sections: [
+        {
+          heading: '1. Dispatch Timeline',
+          body: 'Orders placed before 2:00 PM IST are packed and dispatched within 24–48 business hours from our Bhiwandi, Maharashtra dispatch center (excluding Sundays and public holidays).',
+        },
+        {
+          heading: '2. Shipping Charges & Free Delivery',
+          body: `Orders of ${formatInr(freeThreshold)} or above qualify for FREE standard shipping across India. Orders below ${formatInr(freeThreshold)} carry a flat ${formatInr(standardFee)} shipping fee.`,
+        },
+        {
+          heading: '3. Delivery Estimates',
+          body: 'Metro and Tier-1 cities typically receive parcels within 2–4 business days; other serviceable PIN codes take 4–7 business days via partner couriers.',
+        },
+      ],
+    },
+    'refund-cancellation': {
+      title: 'Refund & Cancellation Policy',
+      updated: 'December 2026',
+      sections: [
+        {
+          heading: '1. Order Cancellation',
+          body: `Orders may be cancelled before dispatch by messaging us on WhatsApp (${supportPhone}) or emailing ${supportEmail} with your Order Reference. Prepaid cancellations are refunded to the original payment method within 5–7 working days.`,
+        },
+        {
+          heading: '2. Food Safety Return & Replacement Guarantee',
+          body: 'Due to food hygiene standards, opened consumables cannot be returned. However, if your parcel arrives damaged, torn, leaking, with a wrong item, or past expiry, share unboxing photos within 48 hours of delivery for a free replacement or full refund.',
+        },
+        {
+          heading: '3. Refund Timelines',
+          body: 'Approved Razorpay refunds are initiated within 24 hours and credit back to your UPI/Bank/Card statement in 5–7 banking business days.',
+        },
+      ],
+    },
+  };
+}
 
 export default function PolicyPage() {
   const { policySlug } = useParams();
-  const policy = POLICIES[policySlug];
+  const { settings } = useStore();
+  const policies = buildPolicies(settings);
+  const policy = policies[policySlug];
 
   useEffect(() => {
     document.title = `${policy ? policy.title : 'Store Policies'} | PARADIESE — Sundry Crunchy`;
@@ -100,7 +115,7 @@ export default function PolicyPage() {
               The policy page you requested does not exist. Choose a policy document below:
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              {Object.entries(POLICIES).map(([slug, item]) => (
+              {Object.entries(policies).map(([slug, item]) => (
                 <Link
                   key={slug}
                   to={`/policies/${slug}`}

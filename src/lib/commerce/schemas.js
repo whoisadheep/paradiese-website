@@ -143,3 +143,78 @@ export const orderVerifyRequestSchema = z.object({
   razorpay_payment_id: z.string().trim().min(6).max(80),
   razorpay_signature: z.string().trim().min(16).max(160),
 });
+
+export const adminOrderPatchSchema = z.object({
+  target: z.enum(['order', 'b2b']).default('order'),
+  orderNumber: z.string().trim().min(6).max(40).optional(),
+  b2bId: z.number().int().positive().optional(),
+  fulfillmentStatus: z
+    .enum(['UNFULFILLED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED'])
+    .optional(),
+  paymentStatus: z.enum(['PENDING', 'PAID', 'COD_CONFIRMED', 'FAILED']).optional(),
+  courierName: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? sanitizePlainText(v, 80) : '')),
+  trackingNumber: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? sanitizePlainText(v, 80) : '')),
+  adminNotes: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? sanitizePlainText(v, 500) : '')),
+  b2bStatus: z.enum(['NEW', 'CONTACTED', 'QUOTED', 'WON', 'CLOSED']).optional(),
+  notes: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? sanitizePlainText(v, 1000) : '')),
+});
+
+export const adminCatalogPatchSchema = z.object({
+  productId: z.string().trim().min(1).max(80).optional(),
+  productName: sanitizedString(2, 160).optional(),
+  tagline: sanitizedString(2, 160).optional(),
+  description: sanitizedString(5, 2000).optional(),
+  isActive: z.boolean().optional(),
+  b2bEnabled: z.boolean().optional(),
+  variants: z
+    .array(
+      z.object({
+        sku: z.string().trim().min(3).max(48),
+        pricePaise: z.number().int().positive().max(10000000),
+        mrpPaise: z.number().int().positive().max(10000000),
+        isActive: z.boolean(),
+        qtyAvailable: z.number().int().min(0).max(100000).optional(),
+      })
+    )
+    .optional(),
+});
+
+export const storeSettingsUpdateSchema = z.object({
+  announcementEnabled: z.boolean(),
+  announcementText: sanitizedString(4, 220),
+  freeShippingThresholdPaise: z.number().int().min(0).max(5000000),
+  standardShippingPaise: z.number().int().min(0).max(500000),
+  supportWhatsapp: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{10,15}$/, 'Enter digits with country code (e.g. 919920329133).'),
+  supportEmail: z.string().trim().email().max(160),
+  showGstin: z.boolean(),
+  gstin: indianGstinSchema.or(z.literal('')).default(''),
+  heroBannerNote: sanitizedString(4, 160),
+  maintenanceMode: z.boolean(),
+});

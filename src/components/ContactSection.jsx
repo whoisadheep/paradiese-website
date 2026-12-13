@@ -1,14 +1,20 @@
 import { Mail, MessageCircle, Leaf, MapPin, Phone, Building, ExternalLink } from 'lucide-react';
 import { brandInfo } from '../data/products';
+import { useStore } from '../context/StoreContext';
 
 export default function ContactSection() {
-  const emailHref = brandInfo.email
-    ? `mailto:${brandInfo.email}?subject=Business%20Enquiry%20-%20Paradiese%20Sundry%20Crunchy`
+  const { settings } = useStore();
+  const supportEmail = settings.supportEmail || brandInfo.email;
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
+  const displayPhone =
+    supportWhatsapp === brandInfo.whatsapp ? brandInfo.phone : `+91 ${supportWhatsapp}`;
+
+  const emailHref = supportEmail
+    ? `mailto:${supportEmail}?subject=Business%20Enquiry%20-%20Paradiese%20Sundry%20Crunchy`
     : '#contact';
-  const whatsappHref = brandInfo.whatsapp
-    ? `https://wa.me/${brandInfo.whatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`
+  const whatsappHref = supportWhatsapp
+    ? `https://wa.me/${supportWhatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`
     : '#contact';
-  const phoneHref = `tel:${brandInfo.whatsapp}`;
 
   return (
     <section id="contact" className="bg-cream py-16 sm:py-24 md:py-32 relative overflow-hidden">
@@ -48,7 +54,7 @@ export default function ContactSection() {
               className="inline-flex items-center justify-center gap-2.5 bg-[#25D366] hover:bg-[#20BA5A] text-white rounded-full px-8 py-3.5 text-sm sm:text-base font-semibold transition-all duration-300 shadow-xs hover:shadow-md hover:scale-102 active:scale-98"
             >
               <MessageCircle size={19} />
-              Chat on WhatsApp ({brandInfo.phone})
+              Chat on WhatsApp ({displayPhone})
             </a>
 
             <a
@@ -112,7 +118,7 @@ export default function ContactSection() {
                 <div className="min-w-0 flex-1">
                   <span className="text-[11px] uppercase tracking-wider text-muted font-medium block">Email Us</span>
                   <span className="text-xs sm:text-[13px] md:text-sm font-semibold text-dark group-hover:text-forest transition-colors break-words">
-                    {brandInfo.email}
+                    {supportEmail}
                   </span>
                 </div>
               </a>
@@ -130,7 +136,7 @@ export default function ContactSection() {
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-muted font-medium block">WhatsApp & Phone</span>
                   <span className="text-xs sm:text-sm font-semibold text-dark group-hover:text-forest transition-colors">
-                    {brandInfo.phone}
+                    {displayPhone}
                   </span>
                 </div>
               </a>

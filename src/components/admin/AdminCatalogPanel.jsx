@@ -1,0 +1,336 @@
+import { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Save, Search } from 'lucide-react';
+import { paiseToRupeesInput, rupeesInputToPaise } from './adminFormatters';
+
+function ProductAdminCard({ product, onSaveProduct }) {
+  const [isActive, setIsActive] = useState(Boolean(product.isActive));
+  const [b2bEnabled, setB2bEnabled] = useState(Boolean(product.b2bEnabled));
+  const [tagline, setTagline] = useState(product.tagline || '');
+  const [variantDrafts, setVariantDrafts] = useState(() =>
+    (product.variants || []).map((v) => ({
+      sku: v.sku,
+      weightLabel: v.weightLabel,
+      priceRupees: paiseToRupeesInput(v.pricePaise),
+      mrpRupees: paiseToRupeesInput(v.mrpPaise),
+      qtyAvailable: String(v.qtyAvailable ?? 100),
+      isActive: Boolean(v.isActive),
+    }))
+  );
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const lowStockCount = variantDrafts.filter((v) => Number(v.qtyAvailable) <= 15).length;
+
+  const updateDraft = (sku, field, value) => {
+    setVariantDrafts((prev) =>
+      prev.map((row) => (row.sku === sku ? { ...row, [field]: value } : row))
+    );
+    if (error) setError('');
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const mappedVariants = [];
+    for (const v of variantDrafts) {
+      const pricePaise = rupeesInputToPaise(v.priceRupees);
+      const mrpPaise = rupeesInputToPaise(v.mrpRupees);
+      const qtyAvailable = Math.trunc(Number(v.qtyAvailable));
+
+      if (!pricePaise || pricePaise < 100) {
+        setError(`Selling price for ${v.weightLabel} must be at least ₹1.`);
+        return;
+      }
+      if (!mrpPaise || mrpPaise < pricePaise) {
+        setError(`MRP for ${v.weightLabel} must be equal to or higher than selling price.`);
+        return;
+      }
+      if (!Number.isFinite(qtyAvailable) || qtyAvailable < 0) {
+        setError(`Stock count for ${v.weightLabel} cannot be negative.`);
+        return;
+      }
+
+      mappedVariants.push({
+        sku: v.sku,
+        pricePaise,
+        mrpPaise,
+        isActive: v.isActive,
+        qtyAvailable,
+      });
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      await onSaveProduct({
+        productId: product.id,
+        tagline: tagline.trim(),
+        isActive,
+        b2bEnabled,
+        variants: mappedVariants,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="rounded-2xl bg-ivory border border-forest/12 p-4 sm:p-5 shadow-2xs space-y-4"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <img
+            src={product.image}
+            alt={product.name}
+            className="w-16 h-16 rounded-xl object-cover bg-cream shrink-0 border border-forest/10"
+            loading="lazy"
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-serif text-lg font-bold text-dark">{product.name}</h3>
+              <span className="rounded-full bg-cream px-2.5 py-0.5 text-[10px] font-semibold uppercase text-forest">
+                {product.category}
+              </span>
+              <span className="text-[11px] text-muted">
+                HSN {product.hsnCode} • {product.gstRatePercent}% GST
+              </span>
+              {lowStockCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold">
+                  <AlertTriangle size={11} />
+                  {lowStockCount} Low Stock
+                </span>
+              )}
+            </div>
+
+            <input
+              type="text"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              aria-label={`${product.name} tagline`}
+              placeholder="Short product tagline"
+              className="w-full max-w-xl rounded-lg border border-forest/15 bg-cream/35 px-3 py-1.5 text-xs text-dark focus:outline-none focus:border-forest"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <label className="inline-flex items-center gap-2 rounded-xl bg-cream/55 border border-forest/10 px-3 py-1.5 text-xs font-semibold text-dark cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="accent-forest rounded"
+            />
+            Visible on Website
+          </label>
+
+          <label className="inline-flex items-center gap-2 rounded-xl bg-cream/55 border border-forest/10 px-3 py-1.5 text-xs font-semibold text-dark cursor-pointer">
+            <input
+              type="checkbox"
+              checked={b2bEnabled}
+              onChange={(e) => setB2bEnabled(e.target.checked)}
+              className="accent-forest rounded"
+            />
+            B2B Bulk Quote
+          </label>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest hover:bg-forest-deep disabled:opacity-60 text-cream px-4 py-2 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Save size={14} />
+            {saving ? 'Saving...' : 'Save Product'}
+          </button>
+        </div>
+      </div>
+
+      {/* Variants Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-cream text-[11px] uppercase tracking-wider text-muted">
+              <th className="py-2 pr-3 font-semibold">Pack / SKU</th>
+              <th className="py-2 px-2 font-semibold">Selling Price (₹)</th>
+              <th className="py-2 px-2 font-semibold">MRP (₹)</th>
+              <th className="py-2 px-2 font-semibold">Stock (Packs)</th>
+              <th className="py-2 pl-2 font-semibold text-right">In Stock</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-cream">
+            {variantDrafts.map((v) => {
+              const qtyNum = Number(v.qtyAvailable);
+              const isLow = qtyNum <= 15;
+              return (
+                <tr key={v.sku} className="hover:bg-cream/25">
+                  <td className="py-2.5 pr-3 whitespace-nowrap">
+                    <span className="font-bold text-dark">{v.weightLabel}</span>{' '}
+                    <span className="font-mono text-[10px] text-muted ml-1">{v.sku}</span>
+                  </td>
+                  <td className="py-2 px-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      value={v.priceRupees}
+                      onChange={(e) => updateDraft(v.sku, 'priceRupees', e.target.value)}
+                      aria-label={`${product.name} ${v.weightLabel} price`}
+                      className="w-24 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs font-semibold text-forest tabular-nums focus:outline-none focus:border-forest"
+                    />
+                  </td>
+                  <td className="py-2 px-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      value={v.mrpRupees}
+                      onChange={(e) => updateDraft(v.sku, 'mrpRupees', e.target.value)}
+                      aria-label={`${product.name} ${v.weightLabel} MRP`}
+                      className="w-24 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs text-dark tabular-nums focus:outline-none focus:border-forest"
+                    />
+                  </td>
+                  <td className="py-2 px-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={v.qtyAvailable}
+                        onChange={(e) => updateDraft(v.sku, 'qtyAvailable', e.target.value)}
+                        aria-label={`${product.name} ${v.weightLabel} stock`}
+                        className={`w-20 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums focus:outline-none ${
+                          qtyNum === 0
+                            ? 'border-red-300 bg-red-50 text-red-800'
+                            : isLow
+                              ? 'border-amber-300 bg-amber-50 text-amber-900'
+                              : 'border-forest/20 bg-cream/35 text-dark'
+                        }`}
+                      />
+                      {qtyNum === 0 ? (
+                        <span className="text-[10px] font-bold text-red-600">Out</span>
+                      ) : isLow ? (
+                        <span className="text-[10px] font-bold text-amber-700">Low</span>
+                      ) : (
+                        <CheckCircle2 size={13} className="text-leaf" />
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-2 pl-2 text-right">
+                    <input
+                      type="checkbox"
+                      checked={v.isActive}
+                      onChange={(e) => updateDraft(v.sku, 'isActive', e.target.checked)}
+                      aria-label={`${product.name} ${v.weightLabel} in stock toggle`}
+                      className="accent-forest h-4 w-4 cursor-pointer"
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {error && (
+        <p className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export default function AdminCatalogPanel({ products, onSaveProduct, onSyncCatalog, syncing }) {
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState('ALL');
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (filterMode === 'ACTIVE' && !p.isActive) return false;
+      if (filterMode === 'HIDDEN' && p.isActive) return false;
+      if (
+        filterMode === 'LOW_STOCK' &&
+        !(p.variants || []).some((v) => (v.qtyAvailable ?? 100) <= 15)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const skuHit = (p.variants || []).some((v) => v.sku.toLowerCase().includes(q));
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        skuHit
+      );
+    });
+  }, [products, search, filterMode]);
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-cream/55 border border-forest/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+          <div className="relative flex-1 max-w-md">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search product name, category, or SKU..."
+              aria-label="Search catalog products"
+              className="w-full rounded-xl border border-forest/15 bg-ivory pl-9 pr-3 py-2 text-xs text-dark focus:outline-none focus:border-forest"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'ALL', label: `All (${products.length})` },
+              { id: 'ACTIVE', label: 'Visible' },
+              { id: 'LOW_STOCK', label: 'Low Stock' },
+              { id: 'HIDDEN', label: 'Hidden' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilterMode(item.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  filterMode === item.id
+                    ? 'bg-forest text-cream border-forest'
+                    : 'bg-ivory text-dark/75 border-forest/15 hover:bg-cream'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onSyncCatalog}
+          disabled={syncing}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ivory hover:bg-forest hover:text-cream disabled:opacity-50 border border-forest/20 px-4 py-2 text-xs font-semibold text-forest transition-colors cursor-pointer shrink-0"
+        >
+          <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+          {syncing ? 'Syncing...' : 'Sync Catalog to DB'}
+        </button>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center text-sm text-muted">
+          No catalog items match your search. Click &ldquo;Sync Catalog to DB&rdquo; if your database was recently reset.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map((product) => (
+            <ProductAdminCard
+              key={product.id}
+              product={product}
+              onSaveProduct={onSaveProduct}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

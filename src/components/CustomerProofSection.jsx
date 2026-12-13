@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Quote, Star } from 'lucide-react';
-import { products } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 
 const FEATURED_REVIEW_SLUGS = ['tomato-powder', 'kashmiri-chilli-powder', 'moringa-powder'];
 
 export default function CustomerProofSection() {
+  const { products } = useStore();
   const testimonials = FEATURED_REVIEW_SLUGS.map((slug) => {
     const product = products.find((p) => p.slug === slug);
     const review = product?.reviews?.[1] || product?.reviews?.[0];

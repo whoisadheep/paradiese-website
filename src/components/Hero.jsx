@@ -1,6 +1,7 @@
 import { ArrowRight, Star, ShieldCheck, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { products } from '../data/products';
+import { useStore } from '../context/StoreContext';
+import { formatInr } from '../lib/commerce/money';
 
 const QUICK_RANGE_TILES = [
   {
@@ -30,6 +31,12 @@ const QUICK_RANGE_TILES = [
 ];
 
 export default function Hero() {
+  const { products, settings } = useStore();
+  const freeShippingRupees = formatInr(settings.freeShippingThresholdPaise ?? 99900).replace(
+    /\.00$/,
+    ''
+  );
+
   return (
     <section
       id="hero"
@@ -61,7 +68,7 @@ export default function Hero() {
           <div className="lg:col-span-6 flex flex-col items-start lg:pb-3">
             <div className="flex items-center gap-3 mb-4 sm:mb-5">
               <span className="uppercase text-[11px] font-semibold tracking-[0.22em] text-gold">
-                Small-Batch Dehydrated Kitchen Pantry
+                {settings.heroBannerNote || 'Small-Batch Dehydrated Kitchen Pantry'}
               </span>
               <span
                 className="inline-block w-10 sm:w-14 h-[1.5px] bg-gold rounded-full"
@@ -119,7 +126,7 @@ export default function Hero() {
               </span>
               <span className="inline-flex items-center gap-1.5 text-cream/75">
                 <Truck size={14} className="text-gold" />
-                Free shipping ₹999+
+                Free shipping {freeShippingRupees}+
               </span>
               <span className="inline-flex items-center gap-1.5 text-cream/75">
                 <ShieldCheck size={14} className="text-gold" />

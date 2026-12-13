@@ -1,12 +1,18 @@
 import { MapPin, Phone, Mail, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
-import { brandInfo, products, navLinks } from '../data/products';
+import { brandInfo, navLinks } from '../data/products';
+import { useStore } from '../context/StoreContext';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function Footer() {
   const lenis = useLenis();
+  const { products, settings } = useStore();
+  const supportEmail = settings.supportEmail || brandInfo.email;
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
+  const displayPhone =
+    supportWhatsapp === brandInfo.whatsapp ? brandInfo.phone : `+91 ${supportWhatsapp}`;
 
   function handleBackToTop(e) {
     e.preventDefault();
@@ -17,8 +23,8 @@ export default function Footer() {
     }
   }
 
-  const emailHref = `mailto:${brandInfo.email}?subject=Business%20Enquiry%20-%20Paradiese%20Sundry%20Crunchy`;
-  const whatsappHref = `https://wa.me/${brandInfo.whatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`;
+  const emailHref = `mailto:${supportEmail}?subject=Business%20Enquiry%20-%20Paradiese%20Sundry%20Crunchy`;
+  const whatsappHref = `https://wa.me/${supportWhatsapp}?text=Hello%20Paradiese,%20I%20would%20like%20to%20discuss%20a%20business%20enquiry.`;
 
   return (
     <footer className="bg-forest-deep text-cream border-t border-forest-light/40" role="contentinfo">
@@ -54,9 +60,7 @@ export default function Footer() {
                 <span>FSSAI Lic. No: {brandInfo.compliance.fssaiLicenseNumber}</span>
               </div>
               <p className="text-cream/60">
-                {!brandInfo.compliance.isSampleCompliance && brandInfo.compliance.gstin
-                  ? `GSTIN: ${brandInfo.compliance.gstin} • `
-                  : ''}
+                {settings.showGstin && settings.gstin ? `GSTIN: ${settings.gstin} • ` : ''}
                 Origin: {brandInfo.compliance.countryOfOrigin} • 100% Pure &amp; Natural
               </p>
             </div>
@@ -84,7 +88,7 @@ export default function Footer() {
                 className="flex items-center gap-2 text-cream/80 hover:text-cream transition-colors"
               >
                 <Phone size={14} className="text-[#25D366] shrink-0" />
-                <span>WhatsApp: {brandInfo.phone}</span>
+                <span>WhatsApp: {displayPhone}</span>
               </a>
 
               <a
@@ -92,7 +96,7 @@ export default function Footer() {
                 className="flex items-center gap-2 text-cream/80 hover:text-cream transition-colors break-all"
               >
                 <Mail size={14} className="text-gold shrink-0" />
-                <span>{brandInfo.email}</span>
+                <span>{supportEmail}</span>
               </a>
             </div>
           </div>
@@ -135,7 +139,7 @@ export default function Footer() {
           {/* Col 4 — SEO Product Catalogue Links */}
           <div className="md:col-span-12 lg:col-span-4">
             <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-gold mb-4">
-              Pantry Essentials (15 Products)
+              Pantry Essentials ({products.length} Products)
             </h4>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:gap-y-2">
               {products.map((product) => (
@@ -178,6 +182,10 @@ export default function Footer() {
           </div>
           <div className="flex items-center gap-4">
             <span className="italic font-serif text-cream/60">Taste Never Ends</span>
+            <span>•</span>
+            <Link to="/admin" className="hover:text-cream transition-colors">
+              Admin
+            </Link>
             <span>•</span>
             <a
               href="#top"

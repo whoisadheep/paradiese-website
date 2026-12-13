@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Building2, PackageCheck, FileSpreadsheet, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { brandInfo, products } from '../data/products';
+import { brandInfo } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { b2bEnquirySchema } from '../lib/commerce/schemas';
 
 const INITIAL_FORM = {
@@ -16,6 +17,8 @@ const INITIAL_FORM = {
 };
 
 export default function B2BSection() {
+  const { products, settings } = useStore();
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [submittedQuote, setSubmittedQuote] = useState(null);
@@ -59,7 +62,7 @@ export default function B2BSection() {
     );
 
     // Open WhatsApp synchronously within the user click gesture before async API persistence
-    window.open(`https://wa.me/${brandInfo.whatsapp}?text=${whatsappBody}`, '_blank');
+    window.open(`https://wa.me/${supportWhatsapp}?text=${whatsappBody}`, '_blank');
 
     try {
       const res = await fetch('/api/b2b-enquiries', {

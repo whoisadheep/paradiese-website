@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { brandInfo } from '../data/products';
 import { useCart } from '../context/cartStore';
+import { useStore } from '../context/StoreContext';
 import { calculateOrderTotals, formatInr } from '../lib/commerce/money';
 import { shippingAddressSchema } from '../lib/commerce/schemas';
 
@@ -128,6 +129,7 @@ function loadRazorpayScript() {
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { items, clearCart } = useCart();
+  const { settings } = useStore();
 
   const [address, setAddress] = useState({
     fullName: '',
@@ -155,12 +157,14 @@ export default function CheckoutPage() {
   const summary = useMemo(
     () =>
       calculateOrderTotals(items, {
-        freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
-        standardShippingPaise: brandInfo.standardShippingPaise,
+        freeShippingThresholdPaise:
+          settings.freeShippingThresholdPaise ?? brandInfo.freeShippingThresholdPaise,
+        standardShippingPaise:
+          settings.standardShippingPaise ?? brandInfo.standardShippingPaise,
         gstInclusive: true,
         isInterState,
       }),
-    [items, isInterState]
+    [items, isInterState, settings]
   );
 
   const handleField = (field, value) => {

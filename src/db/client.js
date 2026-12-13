@@ -23,8 +23,8 @@ export function getDb() {
       connectionString,
       max: 10,
       idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 5000,
-      statement_timeout: 8000,
+      connectionTimeoutMillis: 10000,
+      statement_timeout: 10000,
     });
     cachedPool.on('error', (err) => {
       console.error('[db] Unexpected Postgres pool error:', err?.message || err);

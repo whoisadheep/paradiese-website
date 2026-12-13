@@ -1,0 +1,131 @@
+import { formatInr } from '../../lib/commerce/money';
+
+export function formatAdminDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function paiseToRupeesInput(paise) {
+  if (typeof paise !== 'number' || !Number.isFinite(paise)) return '0';
+  const rupees = paise / 100;
+  return Number.isInteger(rupees) ? String(rupees) : rupees.toFixed(2);
+}
+
+export function rupeesInputToPaise(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num * 100);
+}
+
+export function normalizeIndianWhatsapp(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length >= 11 && digits.length <= 15) return digits;
+  return '';
+}
+
+export function sanitizeCsvCell(value) {
+  const raw = String(value ?? '');
+  const trimmed = raw.replace(/\r?\n/g, ' ').trim();
+  const safe = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function buildOrdersCsv(orders) {
+  const headers = [
+    'Order Number',
+    'Created At',
+    'Customer',
+    'Phone',
+    'City',
+    'State',
+    'PIN',
+    'Payment Method',
+    'Payment Status',
+    'Fulfillment Status',
+    'Courier',
+    'Tracking Number',
+    'Total (INR)',
+    'Items Summary',
+  ];
+
+  const rows = orders.map((order) => {
+    const addr = order.shippingAddressJson || {};
+    const itemsText = (order.items || [])
+      .map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`)
+      .join('; ');
+    return [
+      order.orderNumber,
+      order.createdAt ? new Date(order.createdAt).toISOString() : '',
+      addr.fullName || '',
+      addr.phone || '',
+      addr.city || '',
+      addr.state || '',
+      addr.pincode || '',
+      order.paymentMethod,
+      order.paymentStatus,
+      order.fulfillmentStatus,
+      order.courierName || '',
+      order.trackingNumber || '',
+      (Number(order.totalPaise || 0) / 100).toFixed(2),
+      itemsText,
+    ]
+      .map(sanitizeCsvCell)
+      .join(',');
+  });
+
+  return [headers.map(sanitizeCsvCell).join(','), ...rows].join('\n');
+}
+
+export function badgeStyleForPayment(status) {
+  switch (status) {
+    case 'PAID':
+      return 'bg-leaf/15 text-forest border-leaf/30';
+    case 'COD_CONFIRMED':
+      return 'bg-amber-100 text-amber-900 border-amber-300';
+    case 'FAILED':
+      return 'bg-red-100 text-red-800 border-red-300';
+    default:
+      return 'bg-cream text-muted border-forest/15';
+  }
+}
+
+export function badgeStyleForFulfillment(status) {
+  switch (status) {
+    case 'DELIVERED':
+      return 'bg-forest text-cream border-forest';
+    case 'SHIPPED':
+      return 'bg-sky-100 text-sky-900 border-sky-300';
+    case 'PACKED':
+      return 'bg-amber-100 text-amber-900 border-amber-300';
+    case 'CANCELLED':
+      return 'bg-red-100 text-red-800 border-red-300';
+    default:
+      return 'bg-cream text-dark border-forest/20';
+  }
+}
+
+export function badgeStyleForB2b(status) {
+  switch (status) {
+    case 'WON':
+      return 'bg-leaf/20 text-forest border-leaf/40';
+    case 'QUOTED':
+      return 'bg-sky-100 text-sky-900 border-sky-300';
+    case 'CONTACTED':
+      return 'bg-amber-100 text-amber-900 border-amber-300';
+    case 'CLOSED':
+      return 'bg-cream text-muted border-forest/15';
+    default:
+      return 'bg-forest text-gold border-forest';
+  }
+}
+
+export { formatInr };

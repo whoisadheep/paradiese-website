@@ -4,7 +4,9 @@ import {
   inventoryBatchesTable,
   productsTable,
   productVariantsTable,
+  storeSettingsTable,
 } from './schema.js';
+import { DEFAULT_STORE_SETTINGS } from '../lib/commerce/storeDefaults.js';
 
 /**
  * Idempotent catalog & sample inventory seed script for Lakebase Postgres on Neon.
@@ -90,6 +92,14 @@ export async function seedCatalog() {
         .onConflictDoNothing();
     }
   }
+
+  await db
+    .insert(storeSettingsTable)
+    .values({
+      ...DEFAULT_STORE_SETTINGS,
+      updatedAt: now,
+    })
+    .onConflictDoNothing();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

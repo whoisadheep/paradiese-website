@@ -12,10 +12,10 @@ function clampQuantity(qty) {
   return Math.max(1, Math.min(MAX_ITEM_QUANTITY, Math.trunc(qty)));
 }
 
-function buildCatalogSkuIndex() {
+function buildCatalogSkuIndex(catalogProducts = products) {
   const index = new Map();
-  for (const prod of products) {
-    for (const v of prod.variants) {
+  for (const prod of catalogProducts) {
+    for (const v of prod.variants || []) {
       index.set(v.sku, {
         name: prod.name,
         unitPricePaise: v.pricePaise,
@@ -35,12 +35,13 @@ function buildCatalogSkuIndex() {
   return index;
 }
 
-const CATALOG_SKU_INDEX = buildCatalogSkuIndex();
+const CATALOG_SKU_INDEX = buildCatalogSkuIndex(products);
 
-export function reconcileCartItems(items) {
+export function reconcileCartItems(items, catalogProducts) {
+  const skuIndex = catalogProducts ? buildCatalogSkuIndex(catalogProducts) : CATALOG_SKU_INDEX;
   return items
     .map((item) => {
-      const live = CATALOG_SKU_INDEX.get(item.sku);
+      const live = skuIndex.get(item.sku);
       if (!live) return item;
       return {
         ...item,
@@ -118,6 +119,19 @@ export function cartReducer(state, action) {
 
     case 'SYNC_CART': {
       return Array.isArray(action.payload) ? action.payload : state;
+    }
+
+    case 'RECONCILE_CATALOG': {
+      const catalogProducts = action.payload;
+      if (!Array.isArray(catalogProducts) || state.length === 0) return state;
+      const next = reconcileCartItems(state, catalogProducts);
+      const changed = next.some(
+        (item, idx) =>
+          item.unitPricePaise !== state[idx]?.unitPricePaise ||
+          item.name !== state[idx]?.name ||
+          item.image !== state[idx]?.image
+      );
+      return changed ? next : state;
     }
 
     case 'CLEAR_CART': {

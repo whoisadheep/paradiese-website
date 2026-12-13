@@ -9,6 +9,7 @@ import {
   Package,
 } from 'lucide-react';
 import { brandInfo } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 
 function readOrderReceiptSession(orderNumber) {
@@ -37,6 +38,8 @@ function formatPaymentLabel(order) {
 export default function OrderSuccessPage() {
   const { orderNumber } = useParams();
   const { state } = useLocation();
+  const { settings } = useStore();
+  const supportWhatsapp = settings.supportWhatsapp || brandInfo.whatsapp;
   const initialReceipt = state?.order ? state : readOrderReceiptSession(orderNumber);
 
   const [fetchedOrder, setFetchedOrder] = useState(initialReceipt?.order || null);
@@ -84,7 +87,7 @@ export default function OrderSuccessPage() {
     };
   }, [orderNumber, initialReceipt?.order]);
 
-  const whatsappTrackUrl = `https://wa.me/${brandInfo.whatsapp}?text=${encodeURIComponent(
+  const whatsappTrackUrl = `https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(
     `Hello Paradiese, please share status updates for order ${orderNumber}.`
   )}`;
 

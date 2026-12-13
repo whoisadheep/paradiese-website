@@ -24,9 +24,12 @@ export default function ProductCard({ product }) {
     activeVariant.weightGrams
   );
 
+  const isOutOfStock = activeVariant?.inStock === false;
+
   const handleQuickAdd = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isOutOfStock) return;
     addItem({
       productId: product.id,
       sku: activeVariant.sku,
@@ -148,14 +151,19 @@ export default function ProductCard({ product }) {
         <div className="mt-3 pt-2.5 border-t border-cream/80">
           <button
             type="button"
+            disabled={isOutOfStock}
             onClick={handleQuickAdd}
-            className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full py-2 px-3 text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
-              justAdded
-                ? 'bg-leaf text-white'
-                : 'bg-cream/90 hover:bg-forest text-forest hover:text-cream border border-forest/15'
+            className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full py-2 px-3 text-[11px] sm:text-xs font-semibold transition-all ${
+              isOutOfStock
+                ? 'bg-cream/60 text-muted border border-forest/10 cursor-not-allowed'
+                : justAdded
+                  ? 'bg-leaf text-white cursor-pointer'
+                  : 'bg-cream/90 hover:bg-forest text-forest hover:text-cream border border-forest/15 cursor-pointer'
             }`}
           >
-            {justAdded ? (
+            {isOutOfStock ? (
+              <>Out of Stock ({activeVariant.weightLabel})</>
+            ) : justAdded ? (
               <>
                 <Check size={13} strokeWidth={2.5} />
                 Added {activeVariant.weightLabel}

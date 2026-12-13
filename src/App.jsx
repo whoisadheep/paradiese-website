@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ReactLenis, useLenis } from 'lenis/react';
+import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
 import LoadingScreen from './components/LoadingScreen';
 import Navbar from './components/Navbar';
@@ -18,6 +19,7 @@ const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const OrderSuccessPage = lazy(() => import('./pages/OrderSuccessPage'));
 const PolicyPage = lazy(() => import('./pages/PolicyPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 function ScrollToTopOnRoute() {
   const { pathname } = useLocation();
@@ -34,6 +36,46 @@ function ScrollToTopOnRoute() {
   return null;
 }
 
+function AppShell({ cartOpen, openCart, closeCart }) {
+  const { pathname } = useLocation();
+  const isAdminRoute = pathname.startsWith('/admin');
+
+  return (
+    <div className="min-h-screen bg-ivory flex flex-col">
+      {!isAdminRoute && <LoadingScreen />}
+      {!isAdminRoute && <Navbar onOpenCart={openCart} />}
+
+      <main className="flex-1">
+        <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
+          <Routes>
+            <Route path="/" element={<HomePage onOpenCart={openCart} />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/collections/:category" element={<ShopPage />} />
+            <Route path="/combos" element={<CombosPage onOpenCart={openCart} />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/wholesale" element={<WholesalePage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route
+              path="/products/:slug"
+              element={<ProductDetailPage onOpenCart={openCart} />}
+            />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
+            <Route path="/policies/:policySlug" element={<PolicyPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="*" element={<HomePage onOpenCart={openCart} />} />
+          </Routes>
+        </Suspense>
+      </main>
+
+      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <BackToTop />}
+
+      <CartDrawer open={cartOpen} onClose={closeCart} />
+    </div>
+  );
+}
+
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const openCart = useCallback(() => setCartOpen(true), []);
@@ -41,55 +83,24 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <CartProvider>
-        <ReactLenis
-          root
-          options={{
-            lerp: 0.08,
-            duration: 1.2,
-            smoothWheel: true,
-            wheelMultiplier: 1,
-            touchMultiplier: 1.6,
-            infinite: false,
-          }}
-        >
-          <ScrollToTopOnRoute />
-          <div className="min-h-screen bg-ivory flex flex-col">
-            <LoadingScreen />
-            <Navbar onOpenCart={openCart} />
-
-            <main className="flex-1">
-              <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
-                <Routes>
-                  <Route path="/" element={<HomePage onOpenCart={openCart} />} />
-                  <Route path="/shop" element={<ShopPage />} />
-                  <Route path="/collections/:category" element={<ShopPage />} />
-                  <Route
-                    path="/combos"
-                    element={<CombosPage onOpenCart={openCart} />}
-                  />
-                  <Route path="/about" element={<AboutPage />} />
-                  <Route path="/wholesale" element={<WholesalePage />} />
-                  <Route path="/contact" element={<ContactPage />} />
-                  <Route
-                    path="/products/:slug"
-                    element={<ProductDetailPage onOpenCart={openCart} />}
-                  />
-                  <Route path="/checkout" element={<CheckoutPage />} />
-                  <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
-                  <Route path="/policies/:policySlug" element={<PolicyPage />} />
-                  <Route path="*" element={<HomePage onOpenCart={openCart} />} />
-                </Routes>
-              </Suspense>
-            </main>
-
-            <Footer />
-            <BackToTop />
-
-            <CartDrawer open={cartOpen} onClose={closeCart} />
-          </div>
-        </ReactLenis>
-      </CartProvider>
+      <StoreProvider>
+        <CartProvider>
+          <ReactLenis
+            root
+            options={{
+              lerp: 0.08,
+              duration: 1.2,
+              smoothWheel: true,
+              wheelMultiplier: 1,
+              touchMultiplier: 1.6,
+              infinite: false,
+            }}
+          >
+            <ScrollToTopOnRoute />
+            <AppShell cartOpen={cartOpen} openCart={openCart} closeCart={closeCart} />
+          </ReactLenis>
+        </CartProvider>
+      </StoreProvider>
     </BrowserRouter>
   );
 }

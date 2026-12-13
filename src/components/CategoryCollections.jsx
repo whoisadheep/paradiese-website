@@ -1,6 +1,7 @@
 import { ArrowRight, Sprout, Flame, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { products, productCategories } from '../data/products';
+import { productCategories } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 
 const COLLECTION_META = {
@@ -25,6 +26,7 @@ const COLLECTION_META = {
 };
 
 export default function CategoryCollections() {
+  const { products } = useStore();
   const categories = productCategories.filter((c) => c.id !== 'all');
 
   return (
@@ -60,9 +62,10 @@ export default function CategoryCollections() {
             const meta = COLLECTION_META[cat.id];
             const Icon = meta.Icon;
             const catProducts = products.filter((p) => p.filterCategory === cat.id);
-            const lowestPricePaise = Math.min(
-              ...catProducts.map((p) => p.variants[0].pricePaise)
-            );
+            const priced = catProducts.filter((p) => p.variants?.[0]?.pricePaise > 0);
+            const lowestPricePaise = priced.length
+              ? Math.min(...priced.map((p) => p.variants[0].pricePaise))
+              : 0;
 
             return (
               <div

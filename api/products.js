@@ -1,7 +1,12 @@
+import { asc, eq } from 'drizzle-orm';
 import { products as fallbackCatalog } from '../src/data/products.js';
 import { getDb } from '../src/db/client.js';
-import { productsTable, productVariantsTable } from '../src/db/schema.js';
-import { eq } from 'drizzle-orm';
+import {
+  productsTable,
+  productVariantsTable,
+  storeSettingsTable,
+} from '../src/db/schema.js';
+import { DEFAULT_STORE_SETTINGS } from '../src/lib/commerce/storeDefaults.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -9,7 +14,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
 
   try {
     const db = getDb();
@@ -18,49 +23,80 @@ export default async function handler(req, res) {
         source: 'catalog-fallback',
         count: fallbackCatalog.length,
         products: fallbackCatalog,
+        settings: DEFAULT_STORE_SETTINGS,
       });
     }
 
-    const dbProducts = await db
-      .select()
-      .from(productsTable)
-      .where(eq(productsTable.isActive, true));
+    const [dbProducts, dbVariants, settingsRows] = await Promise.all([
+      db.select().from(productsTable).where(eq(productsTable.isActive, true)),
+      db
+        .select()
+        .from(productVariantsTable)
+        .where(eq(productVariantsTable.isActive, true))
+        .orderBy(asc(productVariantsTable.weightGrams)),
+      db
+        .select()
+        .from(storeSettingsTable)
+        .where(eq(storeSettingsTable.id, 'default'))
+        .limit(1),
+    ]);
 
-    const dbVariants = await db
-      .select()
-      .from(productVariantsTable)
-      .where(eq(productVariantsTable.isActive, true));
+    const settings = settingsRows[0]
+      ? { ...DEFAULT_STORE_SETTINGS, ...settingsRows[0] }
+      : DEFAULT_STORE_SETTINGS;
 
     if (dbProducts.length === 0) {
       return res.status(200).json({
         source: 'catalog-fallback',
         count: fallbackCatalog.length,
         products: fallbackCatalog,
+        settings,
       });
     }
 
+    const fallbackById = new Map(fallbackCatalog.map((item) => [item.id, item]));
     const variantsByProduct = new Map();
     for (const v of dbVariants) {
       const list = variantsByProduct.get(v.productId) || [];
-      list.push(v);
+      list.push({
+        sku: v.sku,
+        weightLabel: v.weightLabel,
+        weightGrams: v.weightGrams,
+        pricePaise: v.pricePaise,
+        mrpPaise: v.mrpPaise,
+        b2bMinQty: v.b2bMinQty,
+        inStock: v.isActive,
+        isBestValue: v.weightGrams === 500,
+      });
       variantsByProduct.set(v.productId, list);
     }
 
-    const hydrated = dbProducts.map((p) => ({
-      ...p,
-      variants: variantsByProduct.get(p.id) || [],
-    }));
+    const hydrated = dbProducts
+      .map((p) => {
+        const base = fallbackById.get(p.id) || {};
+        const variants = variantsByProduct.get(p.id) || [];
+        return {
+          ...base,
+          ...p,
+          variants,
+          sizes: variants.map((v) => v.weightLabel),
+        };
+      })
+      .filter((p) => p.variants.length > 0);
 
     return res.status(200).json({
       source: 'postgres',
       count: hydrated.length,
       products: hydrated,
+      settings,
     });
-  } catch {
+  } catch (err) {
+    console.error('[products GET] Fallback used after DB error:', err?.message || err);
     return res.status(200).json({
       source: 'catalog-fallback',
       count: fallbackCatalog.length,
       products: fallbackCatalog,
+      settings: DEFAULT_STORE_SETTINGS,
     });
   }
 }

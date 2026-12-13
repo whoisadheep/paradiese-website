@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, UtensilsCrossed } from 'lucide-react';
-import { products } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import ProductCard from './ProductCard';
 
 const CULINARY_MODES = [
@@ -43,6 +43,7 @@ const CULINARY_MODES = [
 ];
 
 export default function CulinaryMatrixSection() {
+  const { products } = useStore();
   const [activeModeId, setActiveModeId] = useState('all');
 
   const activeMode = useMemo(
@@ -53,7 +54,7 @@ export default function CulinaryMatrixSection() {
   const visibleProducts = useMemo(() => {
     const byId = new Map(products.map((p) => [p.id, p]));
     return activeMode.matchIds.map((id) => byId.get(id)).filter(Boolean);
-  }, [activeMode]);
+  }, [activeMode, products]);
 
   return (
     <section

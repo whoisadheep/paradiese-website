@@ -12,7 +12,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { comboBundles, productCategories, products } from '../data/products';
+import { comboBundles, productCategories } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 import { formatInr } from '../lib/commerce/money';
@@ -89,6 +90,7 @@ function weightedPopularityScore(product) {
 }
 
 export default function ShopPage() {
+  const { products } = useStore();
   const { category } = useParams();
   const activeCategory = category || 'all';
 
@@ -154,7 +156,7 @@ export default function ShopPage() {
       sorted.sort((a, b) => weightedPopularityScore(b) - weightedPopularityScore(a));
     }
     return sorted;
-  }, [activeCategory, culinaryUse, priceRange, cleanSearch, sortBy]);
+  }, [activeCategory, culinaryUse, priceRange, cleanSearch, sortBy, products]);
 
   const hasSubFilters = culinaryUse !== 'all' || priceRange !== 'all' || cleanSearch.length > 0;
   const resetAllFilters = () =>

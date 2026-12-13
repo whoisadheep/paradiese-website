@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer } from 'react';
 import { calculateCartSummary } from '../lib/commerce/money';
+import { useStore } from './StoreContext';
 import {
   CART_STORAGE_KEY,
   CartContext,
@@ -8,11 +9,18 @@ import {
 } from './cartStore';
 
 export function CartProvider({ children, initialItems }) {
+  const { products: liveProducts, source } = useStore();
   const [items, dispatch] = useReducer(
     cartReducer,
     initialItems,
     (provided) => (Array.isArray(provided) ? provided : readInitialCart())
   );
+
+  useEffect(() => {
+    if (source === 'postgres' && Array.isArray(liveProducts) && liveProducts.length > 0) {
+      dispatch({ type: 'RECONCILE_CATALOG', payload: liveProducts });
+    }
+  }, [source, liveProducts]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.localStorage) return;

@@ -1,7 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { brandInfo, comboBundles, products } from '../../src/data/products.js';
 import { getDb } from '../../src/db/client.js';
-import { orderItemsTable, ordersTable, productsTable, productVariantsTable } from '../../src/db/schema.js';
+import {
+  orderItemsTable,
+  ordersTable,
+  productsTable,
+  productVariantsTable,
+  storeSettingsTable,
+} from '../../src/db/schema.js';
 import { calculateOrderTotals } from '../../src/lib/commerce/money.js';
 import { generateOrderNumber, getRazorpayClient } from '../../src/lib/commerce/razorpay.js';
 import { orderCreateRequestSchema } from '../../src/lib/commerce/schemas.js';
@@ -146,10 +152,27 @@ export default async function handler(req, res) {
       });
     }
 
+    let freeShippingThresholdPaise = brandInfo.freeShippingThresholdPaise;
+    let standardShippingPaise = brandInfo.standardShippingPaise;
+    if (db) {
+      try {
+        const settingsRows = await db.select().from(storeSettingsTable);
+        const defaultRow = Array.isArray(settingsRows)
+          ? settingsRows.find((r) => r?.id === 'default')
+          : null;
+        if (defaultRow && typeof defaultRow.freeShippingThresholdPaise === 'number') {
+          freeShippingThresholdPaise = defaultRow.freeShippingThresholdPaise;
+          standardShippingPaise = defaultRow.standardShippingPaise;
+        }
+      } catch {
+        // Fallback to static thresholds cleanly if settings lookup fails
+      }
+    }
+
     const isInterState = shippingAddress.state.trim().toLowerCase() !== 'maharashtra';
     const finalSummary = calculateOrderTotals(resolvedLines, {
-      freeShippingThresholdPaise: brandInfo.freeShippingThresholdPaise,
-      standardShippingPaise: brandInfo.standardShippingPaise,
+      freeShippingThresholdPaise,
+      standardShippingPaise,
       gstInclusive: true,
       isInterState,
     });
