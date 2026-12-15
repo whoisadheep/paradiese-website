@@ -1,17 +1,26 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarClock,
   Camera,
   CheckCircle2,
   Link2,
   Loader2,
+  PackagePlus,
   Plus,
   RefreshCw,
   Save,
   Search,
 } from 'lucide-react';
 import AdminAddProductModal from './AdminAddProductModal';
-import { paiseToRupeesInput, rupeesInputToPaise } from './adminFormatters';
+import {
+  addMonthsDateInput,
+  getBatchExpiryStatus,
+  makeFreshBatchCode,
+  paiseToRupeesInput,
+  rupeesInputToPaise,
+  toDateInputValue,
+} from './adminFormatters';
 import { prepareUploadPayload } from './imageUtils';
 
 function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities }) {
@@ -29,6 +38,9 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
       priceRupees: paiseToRupeesInput(v.pricePaise),
       mrpRupees: paiseToRupeesInput(v.mrpPaise),
       qtyAvailable: String(v.qtyAvailable ?? 100),
+      batchCode: v.batchCode || `BATCH-${v.sku}`,
+      expiresAt: toDateInputValue(v.expiresAt) || addMonthsDateInput(product.shelfLifeMonths || 12),
+      manufacturedAt: toDateInputValue(v.manufacturedAt) || toDateInputValue(new Date()),
       isActive: Boolean(v.isActive),
     }))
   );
@@ -36,10 +48,47 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
   const [saving, setSaving] = useState(false);
 
   const lowStockCount = variantDrafts.filter((v) => Number(v.qtyAvailable) <= 15).length;
+  const expiringCount = variantDrafts.filter((v) => {
+    const qty = Number(v.qtyAvailable);
+    if (qty <= 0) return false;
+    const st = getBatchExpiryStatus(v.expiresAt);
+    return st.status === 'expired' || st.status === 'expiring_soon';
+  }).length;
 
   const updateDraft = (sku, field, value) => {
     setVariantDrafts((prev) =>
       prev.map((row) => (row.sku === sku ? { ...row, [field]: value } : row))
+    );
+    if (error) setError('');
+  };
+
+  const quickAddStock = (sku, delta) => {
+    setVariantDrafts((prev) =>
+      prev.map((row) => {
+        if (row.sku !== sku) return row;
+        const current = Math.max(0, Math.trunc(Number(row.qtyAvailable) || 0));
+        return { ...row, qtyAvailable: String(Math.min(100000, current + delta)) };
+      })
+    );
+    if (error) setError('');
+  };
+
+  const rotateFreshBatch = (sku) => {
+    const todayIso = toDateInputValue(new Date());
+    const nextExpiry = addMonthsDateInput(product.shelfLifeMonths || 12);
+    const freshCode = makeFreshBatchCode(sku);
+    setVariantDrafts((prev) =>
+      prev.map((row) => {
+        if (row.sku !== sku) return row;
+        const current = Math.max(0, Math.trunc(Number(row.qtyAvailable) || 0));
+        return {
+          ...row,
+          batchCode: freshCode,
+          manufacturedAt: todayIso,
+          expiresAt: nextExpiry,
+          qtyAvailable: String(Math.min(100000, current + 50)),
+        };
+      })
     );
     if (error) setError('');
   };
@@ -108,6 +157,9 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
         mrpPaise,
         isActive: v.isActive,
         qtyAvailable,
+        ...(v.batchCode?.trim() ? { batchCode: v.batchCode.trim() } : {}),
+        ...(v.expiresAt ? { expiresAt: v.expiresAt } : {}),
+        ...(v.manufacturedAt ? { manufacturedAt: v.manufacturedAt } : {}),
       });
     }
 
@@ -204,6 +256,12 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
                   {lowStockCount} Low Stock
                 </span>
               )}
+              {expiringCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 text-red-800 border border-red-300 px-2.5 py-0.5 text-[10px] font-bold">
+                  <CalendarClock size={11} />
+                  {expiringCount} Expiring Batch
+                </span>
+              )}
             </div>
 
             <input
@@ -269,6 +327,7 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
               <th className="py-2 px-2 font-semibold">Selling Price (₹)</th>
               <th className="py-2 px-2 font-semibold">MRP (₹)</th>
               <th className="py-2 px-2 font-semibold">Stock (Packs)</th>
+              <th className="py-2 px-2 font-semibold">Batch &amp; Expiry</th>
               <th className="py-2 pl-2 font-semibold text-right">In Stock</th>
             </tr>
           </thead>
@@ -276,6 +335,7 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
             {variantDrafts.map((v) => {
               const qtyNum = Number(v.qtyAvailable);
               const isLow = qtyNum <= 15;
+              const expiry = getBatchExpiryStatus(v.expiresAt);
               return (
                 <tr key={v.sku} className="hover:bg-cream/25">
                   <td className="py-2.5 pr-3 whitespace-nowrap">
@@ -290,7 +350,7 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
                       value={v.priceRupees}
                       onChange={(e) => updateDraft(v.sku, 'priceRupees', e.target.value)}
                       aria-label={`${product.name} ${v.weightLabel} price`}
-                      className="w-24 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs font-semibold text-forest tabular-nums focus:outline-none focus:border-forest"
+                      className="w-20 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs font-semibold text-forest tabular-nums focus:outline-none focus:border-forest"
                     />
                   </td>
                   <td className="py-2 px-2">
@@ -301,11 +361,11 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
                       value={v.mrpRupees}
                       onChange={(e) => updateDraft(v.sku, 'mrpRupees', e.target.value)}
                       aria-label={`${product.name} ${v.weightLabel} MRP`}
-                      className="w-24 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs text-dark tabular-nums focus:outline-none focus:border-forest"
+                      className="w-20 rounded-lg border border-forest/20 bg-cream/35 px-2.5 py-1.5 text-xs text-dark tabular-nums focus:outline-none focus:border-forest"
                     />
                   </td>
                   <td className="py-2 px-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <input
                         type="number"
                         step="1"
@@ -313,7 +373,7 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
                         value={v.qtyAvailable}
                         onChange={(e) => updateDraft(v.sku, 'qtyAvailable', e.target.value)}
                         aria-label={`${product.name} ${v.weightLabel} stock`}
-                        className={`w-20 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums focus:outline-none ${
+                        className={`w-18 rounded-lg border px-2 py-1.5 text-xs font-semibold tabular-nums focus:outline-none ${
                           qtyNum === 0
                             ? 'border-red-300 bg-red-50 text-red-800'
                             : isLow
@@ -321,13 +381,63 @@ function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities 
                               : 'border-forest/20 bg-cream/35 text-dark'
                         }`}
                       />
+                      <button
+                        type="button"
+                        onClick={() => quickAddStock(v.sku, 50)}
+                        aria-label={`Add 50 stock to ${product.name} ${v.weightLabel}`}
+                        title="Add 50 packs to stock"
+                        className="rounded-lg border border-forest/20 bg-ivory hover:bg-forest hover:text-cream px-2 py-1 text-[10px] font-bold text-forest transition-colors cursor-pointer shrink-0"
+                      >
+                        +50
+                      </button>
                       {qtyNum === 0 ? (
                         <span className="text-[10px] font-bold text-red-600">Out</span>
                       ) : isLow ? (
                         <span className="text-[10px] font-bold text-amber-700">Low</span>
                       ) : (
-                        <CheckCircle2 size={13} className="text-leaf" />
+                        <CheckCircle2 size={13} className="text-leaf shrink-0" />
                       )}
+                    </div>
+                  </td>
+                  <td className="py-2 px-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={v.batchCode}
+                        onChange={(e) => updateDraft(v.sku, 'batchCode', e.target.value)}
+                        aria-label={`${product.name} ${v.weightLabel} batch code`}
+                        className="w-28 rounded-lg border border-forest/15 bg-cream/30 px-2 py-1 text-[11px] font-mono text-dark focus:outline-none focus:border-forest"
+                      />
+                      <input
+                        type="date"
+                        value={v.expiresAt}
+                        onChange={(e) => updateDraft(v.sku, 'expiresAt', e.target.value)}
+                        aria-label={`${product.name} ${v.weightLabel} expiry date`}
+                        className="rounded-lg border border-forest/15 bg-cream/30 px-2 py-1 text-[11px] text-dark focus:outline-none focus:border-forest"
+                      />
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                          expiry.tone === 'danger'
+                            ? 'bg-red-100 text-red-800 border border-red-300'
+                            : expiry.tone === 'warn'
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                              : expiry.tone === 'ok'
+                                ? 'bg-leaf/15 text-forest'
+                                : 'bg-cream text-muted'
+                        }`}
+                      >
+                        {expiry.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => rotateFreshBatch(v.sku)}
+                        aria-label={`New batch +50 for ${product.name} ${v.weightLabel}`}
+                        title="Rotate to fresh batch (+50 stock & new expiry)"
+                        className="inline-flex items-center gap-1 rounded-lg border border-forest/20 bg-ivory hover:bg-forest hover:text-cream px-2 py-1 text-[10px] font-semibold text-forest transition-colors cursor-pointer shrink-0"
+                      >
+                        <PackagePlus size={11} />
+                        Fresh Batch
+                      </button>
                     </div>
                   </td>
                   <td className="py-2 pl-2 text-right">
@@ -369,6 +479,18 @@ export default function AdminCatalogPanel({
   const [filterMode, setFilterMode] = useState('ALL');
   const [addModalOpen, setAddModalOpen] = useState(false);
 
+  const expiringProductCount = useMemo(
+    () =>
+      products.filter((p) =>
+        (p.variants || []).some((v) => {
+          if ((v.qtyAvailable ?? 100) <= 0) return false;
+          const st = getBatchExpiryStatus(v.expiresAt);
+          return st.status === 'expired' || st.status === 'expiring_soon';
+        })
+      ).length,
+    [products]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
@@ -380,8 +502,22 @@ export default function AdminCatalogPanel({
       ) {
         return false;
       }
+      if (
+        filterMode === 'EXPIRING' &&
+        !(p.variants || []).some((v) => {
+          if ((v.qtyAvailable ?? 100) <= 0) return false;
+          const st = getBatchExpiryStatus(v.expiresAt);
+          return st.status === 'expired' || st.status === 'expiring_soon';
+        })
+      ) {
+        return false;
+      }
       if (!q) return true;
-      const skuHit = (p.variants || []).some((v) => v.sku.toLowerCase().includes(q));
+      const skuHit = (p.variants || []).some(
+        (v) =>
+          v.sku.toLowerCase().includes(q) ||
+          (v.batchCode && v.batchCode.toLowerCase().includes(q))
+      );
       return (
         p.name.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
@@ -411,6 +547,7 @@ export default function AdminCatalogPanel({
               { id: 'ALL', label: `All (${products.length})` },
               { id: 'ACTIVE', label: 'Visible' },
               { id: 'LOW_STOCK', label: 'Low Stock' },
+              { id: 'EXPIRING', label: `Expiring Soon (${expiringProductCount})` },
               { id: 'HIDDEN', label: 'Hidden' },
             ].map((item) => (
               <button
@@ -468,7 +605,9 @@ export default function AdminCatalogPanel({
         <div className="space-y-4">
           {filtered.map((product) => (
             <ProductAdminCard
-              key={product.id}
+              key={`${product.id}-${product.updatedAt || 'init'}-${(product.variants || [])
+                .map((v) => `${v.sku}:${v.qtyAvailable}:${v.batchCode || ''}:${v.expiresAt || ''}`)
+                .join('|')}`}
               product={product}
               onSaveProduct={onSaveProduct}
               onUploadImage={onUploadImage}

@@ -212,6 +212,17 @@ export const adminCatalogPatchSchema = z.object({
         mrpPaise: z.number().int().positive().max(10000000),
         isActive: z.boolean(),
         qtyAvailable: z.number().int().min(0).max(100000).optional(),
+        batchCode: sanitizedString(2, 48).optional(),
+        expiresAt: z
+          .string()
+          .trim()
+          .regex(/^\d{4}-\d{2}-\d{2}/, 'Expiry date must be YYYY-MM-DD')
+          .optional(),
+        manufacturedAt: z
+          .string()
+          .trim()
+          .regex(/^\d{4}-\d{2}-\d{2}/, 'Manufactured date must be YYYY-MM-DD')
+          .optional(),
       })
     )
     .optional(),

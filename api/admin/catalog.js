@@ -30,7 +30,13 @@ async function loadFullCatalog(db) {
   const batchByVariantId = new Map();
   for (const b of dbBatches) {
     const prev = batchByVariantId.get(b.variantId);
-    if (!prev || b.id < prev.id) {
+    if (!prev) {
+      batchByVariantId.set(b.variantId, b);
+      continue;
+    }
+    const prevExp = prev.expiresAt ? new Date(prev.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+    const curExp = b.expiresAt ? new Date(b.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+    if (curExp < prevExp || (curExp === prevExp && b.id < prev.id)) {
       batchByVariantId.set(b.variantId, b);
     }
   }
@@ -41,6 +47,8 @@ async function loadFullCatalog(db) {
     const enriched = {
       ...v,
       batchCode: batch?.batchCode || `BATCH-${v.sku}`,
+      manufacturedAt: batch?.manufacturedAt ? new Date(batch.manufacturedAt).toISOString() : null,
+      expiresAt: batch?.expiresAt ? new Date(batch.expiresAt).toISOString() : null,
       qtyAvailable: batch?.qtyAvailable ?? 100,
       qtyReserved: batch?.qtyReserved ?? 0,
     };
@@ -302,28 +310,54 @@ export default async function handler(req, res) {
               .where(eq(productVariantsTable.sku, v.sku))
               .returning({ id: productVariantsTable.id });
 
-            if (updatedVar && typeof v.qtyAvailable === 'number') {
+            const hasBatchChange =
+              typeof v.qtyAvailable === 'number' ||
+              v.batchCode !== undefined ||
+              v.expiresAt !== undefined ||
+              v.manufacturedAt !== undefined;
+
+            if (updatedVar && hasBatchChange) {
               const existingBatches = await tx
                 .select({ id: inventoryBatchesTable.id })
                 .from(inventoryBatchesTable)
                 .where(eq(inventoryBatchesTable.variantId, updatedVar.id))
                 .limit(1);
 
+              const now = new Date();
+              const parsedMfg = v.manufacturedAt
+                ? new Date(`${v.manufacturedAt.slice(0, 10)}T00:00:00Z`)
+                : null;
+              const parsedExp = v.expiresAt
+                ? new Date(`${v.expiresAt.slice(0, 10)}T00:00:00Z`)
+                : null;
+
               if (existingBatches.length > 0) {
-                await tx
-                  .update(inventoryBatchesTable)
-                  .set({ qtyAvailable: v.qtyAvailable })
-                  .where(eq(inventoryBatchesTable.id, existingBatches[0].id));
+                const batchUpdates = {};
+                if (typeof v.qtyAvailable === 'number') batchUpdates.qtyAvailable = v.qtyAvailable;
+                if (v.batchCode) batchUpdates.batchCode = v.batchCode;
+                if (parsedMfg && !Number.isNaN(parsedMfg.getTime())) {
+                  batchUpdates.manufacturedAt = parsedMfg;
+                }
+                if (parsedExp && !Number.isNaN(parsedExp.getTime())) {
+                  batchUpdates.expiresAt = parsedExp;
+                }
+                if (Object.keys(batchUpdates).length > 0) {
+                  await tx
+                    .update(inventoryBatchesTable)
+                    .set(batchUpdates)
+                    .where(eq(inventoryBatchesTable.id, existingBatches[0].id));
+                }
               } else {
-                const now = new Date();
-                const expiresAt = new Date(now);
-                expiresAt.setMonth(expiresAt.getMonth() + 12);
+                const fallbackExp = new Date(now);
+                fallbackExp.setMonth(fallbackExp.getMonth() + 12);
                 await tx.insert(inventoryBatchesTable).values({
                   variantId: updatedVar.id,
-                  batchCode: `BATCH-${v.sku}`,
-                  manufacturedAt: now,
-                  expiresAt,
-                  qtyAvailable: v.qtyAvailable,
+                  batchCode: v.batchCode || `BATCH-${v.sku}`,
+                  manufacturedAt:
+                    parsedMfg && !Number.isNaN(parsedMfg.getTime()) ? parsedMfg : now,
+                  expiresAt:
+                    parsedExp && !Number.isNaN(parsedExp.getTime()) ? parsedExp : fallbackExp,
+                  qtyAvailable: typeof v.qtyAvailable === 'number' ? v.qtyAvailable : 100,
                   qtyReserved: 0,
                 });
               }

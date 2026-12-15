@@ -67,6 +67,7 @@ export default function AdminPage() {
     newB2bCount: 0,
     activeProductsCount: 0,
     lowStockVariants: 0,
+    expiringSoonVariants: 0,
     razorpayConfigured: false,
   });
   const [orders, setOrders] = useState([]);
@@ -739,7 +740,15 @@ export default function AdminPage() {
                     / {metrics.lowStockVariants || 0} low
                   </span>
                 </div>
-                <p className="text-[11px] text-muted mt-1">Edit pricing, MRP, or pack stock</p>
+                <p className="text-[11px] text-muted mt-1">
+                  {metrics.expiringSoonVariants > 0 ? (
+                    <span className="font-semibold text-red-700">
+                      {metrics.expiringSoonVariants} batch(es) expiring ≤45d
+                    </span>
+                  ) : (
+                    'Edit pricing, MRP, or batches'
+                  )}
+                </p>
               </button>
 
               <button

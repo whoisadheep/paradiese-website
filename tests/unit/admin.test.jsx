@@ -25,6 +25,8 @@ import adminSettingsHandler from '../../api/admin/settings.js';
 import productsHandler from '../../api/products.js';
 import {
   buildOrdersCsv,
+  getBatchExpiryStatus,
+  makeFreshBatchCode,
   paiseToRupeesInput,
   rupeesInputToPaise,
   sanitizeCsvCell,
@@ -1001,5 +1003,156 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Edit URL/i }));
     expect(screen.getByLabelText(/Tomato Powder image URL/i)).toHaveValue(newImg);
+  });
+
+  it('tracks batch expiry alerts, +50 restock, and Fresh Batch rotation in catalog UI & PATCH API', async () => {
+    const expiredIso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const soonIso = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+    const freshIso = new Date(Date.now() + 200 * 24 * 60 * 60 * 1000).toISOString();
+
+    expect(getBatchExpiryStatus(expiredIso).status).toBe('expired');
+    expect(getBatchExpiryStatus(soonIso).status).toBe('expiring_soon');
+    expect(getBatchExpiryStatus(freshIso).status).toBe('healthy');
+    expect(makeFreshBatchCode('PRD-TOM-100')).toMatch(/^BHI-\d{4}-TOM-100$/);
+
+    // API PATCH test for batchCode & expiresAt persistence
+    process.env.ADMIN_PASSWORD = 'ParadieseStrongAdmin!2026';
+    const { token } = createAdminSessionToken();
+    const cookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`;
+
+    const batchUpdates = [];
+    const fakeTx = {
+      update: () => ({
+        set: (payload) => {
+          batchUpdates.push(payload);
+          return { where: () => ({ returning: async () => [{ id: 10 }] }) };
+        },
+      }),
+      select: () => ({
+        from: () => ({
+          where: () => ({ limit: async () => [{ id: 5 }] }),
+        }),
+      }),
+    };
+
+    let sCount = 0;
+    mockGetDb.mockReturnValue({
+      transaction: async (cb) => cb(fakeTx),
+      select: () => ({
+        from: () => {
+          sCount += 1;
+          if (sCount === 1) return { orderBy: async () => [{ id: 'tomato-powder', name: 'Tomato Powder', isActive: true }] };
+          if (sCount === 2) {
+            return {
+              orderBy: async () => [
+                { id: 10, productId: 'tomato-powder', sku: 'PRD-TOM-100', weightLabel: '100 g', pricePaise: 11900, mrpPaise: 14500, isActive: true },
+              ],
+            };
+          }
+          return Promise.resolve([
+            {
+              id: 5,
+              variantId: 10,
+              batchCode: 'BHI-2612-TOM-100',
+              expiresAt: new Date('2027-12-15T00:00:00Z'),
+              manufacturedAt: new Date('2026-12-15T00:00:00Z'),
+              qtyAvailable: 150,
+              qtyReserved: 0,
+            },
+          ]);
+        },
+      }),
+    });
+
+    const patchRes = createRes();
+    await adminCatalogHandler(
+      {
+        method: 'PATCH',
+        headers: { cookie },
+        body: {
+          productId: 'tomato-powder',
+          variants: [
+            {
+              sku: 'PRD-TOM-100',
+              pricePaise: 11900,
+              mrpPaise: 14500,
+              isActive: true,
+              qtyAvailable: 150,
+              batchCode: 'BHI-2612-TOM-100',
+              expiresAt: '2027-12-15',
+            },
+          ],
+        },
+      },
+      patchRes
+    );
+    expect(patchRes.getStatus()).toBe(200);
+    expect(batchUpdates.some((u) => u.batchCode === 'BHI-2612-TOM-100' && u.qtyAvailable === 150)).toBe(true);
+    expect(patchRes.getBody().products[0].variants[0].batchCode).toBe('BHI-2612-TOM-100');
+
+    // UI +50 restock & Fresh Batch button flow
+    const onSaveProduct = vi.fn(async () => ({ ok: true }));
+    render(
+      <AdminCatalogPanel
+        products={[
+          {
+            id: 'tomato-powder',
+            name: 'Tomato Powder',
+            category: 'Vegetable Powder',
+            tagline: 'Rich tomato essence',
+            hsnCode: '071290',
+            gstRatePercent: 5,
+            shelfLifeMonths: 12,
+            image: '/images/products/tomato-showcase.webp',
+            isActive: true,
+            b2bEnabled: true,
+            variants: [
+              {
+                sku: 'PRD-TOM-100',
+                weightLabel: '100 g',
+                pricePaise: 11900,
+                mrpPaise: 14500,
+                isActive: true,
+                qtyAvailable: 10,
+                batchCode: 'OLD-BATCH-1',
+                expiresAt: soonIso,
+              },
+            ],
+          },
+        ]}
+        onSaveProduct={onSaveProduct}
+        onSyncCatalog={vi.fn()}
+        onUploadImage={vi.fn()}
+        onAiAutofill={vi.fn()}
+        onCreateProduct={vi.fn()}
+        capabilities={{ storageConfigured: true, aiConfigured: true }}
+        syncing={false}
+      />
+    );
+
+    expect(screen.getByText(/1 Expiring Batch/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Expiring Soon \(1\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/Add 50 stock to Tomato Powder 100 g/i));
+    expect(screen.getByLabelText(/Tomato Powder 100 g stock/i)).toHaveValue(60);
+
+    fireEvent.click(screen.getByLabelText(/New batch \+50 for Tomato Powder 100 g/i));
+    expect(screen.getByLabelText(/Tomato Powder 100 g stock/i)).toHaveValue(110);
+    expect(screen.getByLabelText(/Tomato Powder 100 g batch code/i).value).toMatch(/^BHI-\d{4}-TOM-100$/);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Product/i }));
+    await waitFor(() => {
+      expect(onSaveProduct).toHaveBeenCalledWith(
+        expect.objectContaining({
+          productId: 'tomato-powder',
+          variants: [
+            expect.objectContaining({
+              sku: 'PRD-TOM-100',
+              qtyAvailable: 110,
+            }),
+          ],
+        })
+      );
+    });
   });
 });

@@ -34,6 +34,7 @@ export default async function handler(req, res) {
           .select({
             variantId: inventoryBatchesTable.variantId,
             qtyAvailable: inventoryBatchesTable.qtyAvailable,
+            expiresAt: inventoryBatchesTable.expiresAt,
           })
           .from(inventoryBatchesTable),
       ]);
@@ -67,6 +68,12 @@ export default async function handler(req, res) {
       ).length;
 
       const lowStockVariants = batches.filter((b) => (b.qtyAvailable || 0) <= 15).length;
+      const soonCutoffMs = Date.now() + 45 * 24 * 60 * 60 * 1000;
+      const expiringSoonVariants = batches.filter((b) => {
+        if (!b.expiresAt || (b.qtyAvailable || 0) <= 0) return false;
+        const expMs = new Date(b.expiresAt).getTime();
+        return Number.isFinite(expMs) && expMs <= soonCutoffMs;
+      }).length;
 
       return res.status(200).json({
         ok: true,
@@ -77,6 +84,7 @@ export default async function handler(req, res) {
           newB2bCount: enquiries.filter((e) => e.status === 'NEW').length,
           activeProductsCount: dbProducts.filter((p) => p.isActive).length,
           lowStockVariants,
+          expiringSoonVariants,
           razorpayConfigured: Boolean(
             (process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID) &&
               process.env.RAZORPAY_KEY_SECRET

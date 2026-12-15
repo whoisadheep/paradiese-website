@@ -128,4 +128,50 @@ export function badgeStyleForB2b(status) {
   }
 }
 
+export function toDateInputValue(isoOrDate) {
+  if (!isoOrDate) return '';
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
+export function addMonthsDateInput(months = 12, baseDate = new Date()) {
+  const next = new Date(baseDate);
+  next.setMonth(next.getMonth() + Math.max(1, Number(months) || 12));
+  return next.toISOString().slice(0, 10);
+}
+
+export function makeFreshBatchCode(sku, date = new Date()) {
+  const yy = String(date.getUTCFullYear()).slice(-2);
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const shortSku = String(sku || 'PRD')
+    .replace(/^PRD-/, '')
+    .replace(/[^A-Z0-9-]/gi, '')
+    .toUpperCase()
+    .slice(0, 12);
+  return `BHI-${yy}${mm}-${shortSku}`;
+}
+
+export function getBatchExpiryStatus(expiresAtInput, nowMs = Date.now()) {
+  if (!expiresAtInput) {
+    return { status: 'unknown', label: 'No Expiry Set', daysLeft: null, tone: 'muted' };
+  }
+  const expDate = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(expiresAtInput) ? `${expiresAtInput}T23:59:59Z` : expiresAtInput
+  );
+  const expMs = expDate.getTime();
+  if (!Number.isFinite(expMs)) {
+    return { status: 'unknown', label: 'No Expiry Set', daysLeft: null, tone: 'muted' };
+  }
+
+  const daysLeft = Math.ceil((expMs - nowMs) / (24 * 60 * 60 * 1000));
+  if (daysLeft <= 0) {
+    return { status: 'expired', label: 'Expired', daysLeft, tone: 'danger' };
+  }
+  if (daysLeft <= 45) {
+    return { status: 'expiring_soon', label: `Expires ${daysLeft}d`, daysLeft, tone: 'warn' };
+  }
+  return { status: 'healthy', label: `Fresh (${daysLeft}d)`, daysLeft, tone: 'ok' };
+}
+
 export { formatInr };
