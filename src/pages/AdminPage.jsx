@@ -78,6 +78,11 @@ export default function AdminPage() {
     storageConfigured: true,
     aiConfigured: true,
   });
+  const [alertCapabilities, setAlertCapabilities] = useState({
+    telegramConfigured: false,
+    emailConfigured: false,
+    alertEmailTo: '',
+  });
   const [settings, setSettings] = useState(DEFAULT_STORE_SETTINGS);
 
   const showToast = useCallback((type, text) => {
@@ -180,6 +185,9 @@ export default function AdminPage() {
 
       if (settingsRes.ok && settingsJson?.settings) {
         setSettings({ ...DEFAULT_STORE_SETTINGS, ...settingsJson.settings });
+        if (settingsJson.alertCapabilities) {
+          setAlertCapabilities(settingsJson.alertCapabilities);
+        }
       }
     } catch {
       showToast('error', 'Network error while loading admin dashboard.');
@@ -385,10 +393,35 @@ export default function AdminPage() {
       if (data?.settings) {
         setSettings({ ...DEFAULT_STORE_SETTINGS, ...data.settings });
       }
+      if (data?.alertCapabilities) {
+        setAlertCapabilities(data.alertCapabilities);
+      }
       showToast('success', 'Storefront settings updated live.');
       await refreshStore();
     } catch {
       showToast('error', 'Network error saving storefront settings.');
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test_alert' }),
+      });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return { ok: false, error: 'Session expired. Sign in again.' };
+      }
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
+        showToast('success', 'Test alert sent to configured Telegram / Email channels.');
+        return data;
+      }
+      return { ok: false, error: data?.error || 'Could not send test alert.' };
+    } catch {
+      return { ok: false, error: 'Network error sending test alert.' };
     }
   };
 
@@ -947,6 +980,8 @@ export default function AdminPage() {
             key={JSON.stringify(settings)}
             settings={settings}
             onSaveSettings={handleSaveSettings}
+            alertCapabilities={alertCapabilities}
+            onSendTestAlert={handleSendTestAlert}
           />
         )}
       </main>

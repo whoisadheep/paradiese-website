@@ -9,6 +9,7 @@ import {
   storeSettingsTable,
 } from '../../src/db/schema.js';
 import { calculateOrderTotals } from '../../src/lib/commerce/money.js';
+import { sendOrderConfirmedAlerts } from '../../src/lib/commerce/notifications.js';
 import { generateOrderNumber, getRazorpayClient } from '../../src/lib/commerce/razorpay.js';
 import { orderCreateRequestSchema } from '../../src/lib/commerce/schemas.js';
 
@@ -209,6 +210,7 @@ export default async function handler(req, res) {
             paymentStatus: paymentMethod === 'COD' ? 'COD_CONFIRMED' : 'PENDING',
             fulfillmentStatus: 'UNFULFILLED',
             razorpayOrderId: null,
+            notifiedAt: paymentMethod === 'COD' ? new Date() : null,
           })
           .returning({ id: ordersTable.id });
 
@@ -257,6 +259,24 @@ export default async function handler(req, res) {
         }
         return res.status(502).json({ error: 'Unable to reach Razorpay gateway right now.' });
       }
+    }
+
+    if (paymentMethod === 'COD') {
+      await sendOrderConfirmedAlerts({
+        db,
+        order: {
+          orderNumber,
+          shippingName: shippingAddress.fullName,
+          shippingPhone: shippingAddress.phone,
+          shippingAddress: fullShippingAddress,
+          paymentMethod: 'COD',
+          paymentStatus: 'COD_CONFIRMED',
+          totalPaise: finalSummary.grandTotalPaise,
+          items: resolvedLines,
+        },
+      }).catch((err) => {
+        console.warn('[orders/create] Alert notification skipped:', err?.message || err);
+      });
     }
 
     return res.status(201).json({

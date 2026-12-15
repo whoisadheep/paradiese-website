@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../../src/db/client.js';
 import { ordersTable } from '../../src/db/schema.js';
+import { claimAndNotifyPrepaidOrder } from '../../src/lib/commerce/notifications.js';
 import { verifyRazorpayPaymentSignature } from '../../src/lib/commerce/razorpay.js';
 import { orderVerifyRequestSchema } from '../../src/lib/commerce/schemas.js';
 
@@ -61,6 +62,8 @@ export default async function handler(req, res) {
       if (!updated) {
         return res.status(404).json({ error: 'Matching order not found.' });
       }
+
+      await claimAndNotifyPrepaidOrder(db, { orderNumber }).catch(() => {});
     }
 
     return res.status(200).json({

@@ -97,6 +97,7 @@ export const ordersTable = pgTable('orders', {
   courierName: varchar('courier_name', { length: 80 }),
   trackingNumber: varchar('tracking_number', { length: 80 }),
   adminNotes: text('admin_notes'),
+  notifiedAt: timestamp('notified_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

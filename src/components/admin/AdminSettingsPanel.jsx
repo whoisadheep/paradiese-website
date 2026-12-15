@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, RotateCcw, Save } from 'lucide-react';
+import {
+  AlertTriangle,
+  BellRing,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  Save,
+  Send,
+} from 'lucide-react';
 import { paiseToRupeesInput, rupeesInputToPaise } from './adminFormatters';
 
 function buildDraft(settings) {
@@ -17,10 +25,17 @@ function buildDraft(settings) {
   };
 }
 
-export default function AdminSettingsPanel({ settings, onSaveSettings }) {
+export default function AdminSettingsPanel({
+  settings,
+  onSaveSettings,
+  alertCapabilities = {},
+  onSendTestAlert,
+}) {
   const [draft, setDraft] = useState(() => buildDraft(settings));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [testingAlert, setTestingAlert] = useState(false);
+  const [testAlertOutcome, setTestAlertOutcome] = useState(null);
 
   const setField = (key, value) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -259,7 +274,7 @@ export default function AdminSettingsPanel({ settings, onSaveSettings }) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={saving}
@@ -280,6 +295,104 @@ export default function AdminSettingsPanel({ settings, onSaveSettings }) {
           <RotateCcw size={14} />
           Reset Changes
         </button>
+      </div>
+
+      {/* Instant Order & B2B Alerts Card */}
+      <div className="rounded-2xl bg-ivory border border-forest/12 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <BellRing size={16} className="text-forest" />
+              <h3 className="font-serif text-xl font-bold text-dark">
+                Instant Order &amp; B2B Alerts (Telegram + Email)
+              </h3>
+            </div>
+            <p className="text-xs text-muted mt-0.5">
+              Zero-server free alerts sent automatically on every confirmed COD / Prepaid order and wholesale quote — with a 1-tap WhatsApp Customer button.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={testingAlert || !onSendTestAlert}
+            onClick={async () => {
+              setTestingAlert(true);
+              setTestAlertOutcome(null);
+              try {
+                const res = await onSendTestAlert();
+                setTestAlertOutcome(res);
+              } finally {
+                setTestingAlert(false);
+              }
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-forest/20 bg-cream/65 hover:bg-forest hover:text-cream disabled:opacity-50 px-4 py-2 text-xs font-semibold text-forest transition-colors cursor-pointer shrink-0"
+          >
+            {testingAlert ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+            {testingAlert ? 'Sending Test...' : 'Send Test Order Alert'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-xl bg-cream/45 border border-forest/10 p-3.5 flex items-center justify-between">
+            <div>
+              <strong className="block text-dark">Telegram Bot Push</strong>
+              <span className="text-[11px] text-muted">TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID</span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                alertCapabilities.telegramConfigured
+                  ? 'bg-leaf/15 text-forest border border-leaf/30'
+                  : 'bg-cream text-muted border border-forest/15'
+              }`}
+            >
+              {alertCapabilities.telegramConfigured ? (
+                <>
+                  <CheckCircle2 size={11} /> Active
+                </>
+              ) : (
+                'Not Set'
+              )}
+            </span>
+          </div>
+
+          <div className="rounded-xl bg-cream/45 border border-forest/10 p-3.5 flex items-center justify-between">
+            <div>
+              <strong className="block text-dark">Gmail / Email (Resend)</strong>
+              <span className="text-[11px] text-muted">
+                Target: {alertCapabilities.alertEmailTo || draft.supportEmail || '—'}
+              </span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                alertCapabilities.emailConfigured
+                  ? 'bg-leaf/15 text-forest border border-leaf/30'
+                  : 'bg-cream text-muted border border-forest/15'
+              }`}
+            >
+              {alertCapabilities.emailConfigured ? (
+                <>
+                  <CheckCircle2 size={11} /> Active
+                </>
+              ) : (
+                'Not Set'
+              )}
+            </span>
+          </div>
+        </div>
+
+        {testAlertOutcome && (
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              testAlertOutcome.ok
+                ? 'bg-leaf/15 border-leaf/35 text-forest'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
+          >
+            {testAlertOutcome.ok
+              ? 'Test alert delivered! Check your Telegram / Gmail inbox.'
+              : testAlertOutcome.error || 'Could not send test alert.'}
+          </div>
+        )}
       </div>
     </form>
   );

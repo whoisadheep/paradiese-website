@@ -1,5 +1,6 @@
 import { getDb } from '../src/db/client.js';
 import { b2bEnquiriesTable } from '../src/db/schema.js';
+import { sendB2BLeadAlerts } from '../src/lib/commerce/notifications.js';
 import { b2bEnquirySchema } from '../src/lib/commerce/schemas.js';
 
 export default async function handler(req, res) {
@@ -46,6 +47,8 @@ export default async function handler(req, res) {
         .returning({ id: b2bEnquiriesTable.id });
       persistedId = inserted?.id ?? null;
     }
+
+    await sendB2BLeadAlerts({ db, enquiry: data }).catch(() => {});
 
     return res.status(201).json({
       ok: true,

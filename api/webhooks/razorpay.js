@@ -1,6 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm';
 import { getDb } from '../../src/db/client.js';
 import { ordersTable, webhookEventsTable } from '../../src/db/schema.js';
+import { claimAndNotifyPrepaidOrder } from '../../src/lib/commerce/notifications.js';
 import {
   sha256Hex,
   verifyRazorpayWebhookSignature,
@@ -128,6 +129,8 @@ export default async function handler(req, res) {
           return { duplicate: true };
         }
 
+        let paidRazorpayOrderId = null;
+
         if (razorpayOrderId) {
           if (event.event === 'payment.captured' || event.event === 'order.paid') {
             const [orderRow] = await tx
@@ -151,6 +154,7 @@ export default async function handler(req, res) {
                   ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
                 })
                 .where(eq(ordersTable.id, orderRow.id));
+              paidRazorpayOrderId = razorpayOrderId;
             }
           } else if (event.event === 'payment.failed') {
             await tx
@@ -165,11 +169,17 @@ export default async function handler(req, res) {
           }
         }
 
-        return { duplicate: false };
+        return { duplicate: false, paidRazorpayOrderId };
       });
 
       if (outcome?.duplicate) {
         return res.status(200).json({ status: 'ok', duplicate: true });
+      }
+
+      if (outcome?.paidRazorpayOrderId) {
+        await claimAndNotifyPrepaidOrder(db, {
+          razorpayOrderId: outcome.paidRazorpayOrderId,
+        }).catch(() => {});
       }
     }
 

@@ -42,9 +42,16 @@ import {
   normalizeAiDraft,
 } from '../../src/lib/commerce/aiAutofill.js';
 import { buildProductJsonLd } from '../../src/lib/commerce/seo.js';
+import {
+  claimAndNotifyPrepaidOrder,
+  formatOrderAlertPayloads,
+  getNotificationCapabilities,
+  sendOrderConfirmedAlerts,
+} from '../../src/lib/commerce/notifications.js';
 import { brandInfo, products as fallbackProducts } from '../../src/data/products.js';
 import { CartProvider } from '../../src/context/CartContext';
 import AdminCatalogPanel from '../../src/components/admin/AdminCatalogPanel';
+import AdminSettingsPanel from '../../src/components/admin/AdminSettingsPanel';
 import ProductCard from '../../src/components/ProductCard';
 import AdminPage from '../../src/pages/AdminPage';
 
@@ -82,6 +89,10 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
     delete process.env.AWS_SECRET_ACCESS_KEY;
     delete process.env.GEMINI_API_KEY;
     delete process.env.NEON_AI_GATEWAY_TOKEN;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_CHAT_ID;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.ALERT_EMAIL_TO;
     clearFailedLogins('198.51.100.7');
   });
 
@@ -1153,6 +1164,122 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
           ],
         })
       );
+    });
+  });
+
+  it('dispatches Telegram + Resend order alerts cleanly with dedup lock and test_alert UI', async () => {
+    expect(getNotificationCapabilities().anyConfigured).toBe(false);
+
+    const formatted = formatOrderAlertPayloads({
+      orderNumber: 'PRD-2026-881',
+      shippingName: 'Riya <script>Shah</script>',
+      shippingPhone: '9820012345',
+      shippingAddress: 'Mumbai, Maharashtra, 400001',
+      paymentMethod: 'PREPAID',
+      paymentStatus: 'PAID',
+      totalPaise: 47900,
+      items: [{ productName: 'Tomato Powder (500 g)', quantity: 1, totalPaise: 47900 }],
+    });
+    expect(formatted.telegram.htmlText).not.toContain('<script>');
+    expect(formatted.telegram.inlineButtons[0].url).toContain('https://wa.me/919820012345');
+    expect(formatted.email.html).not.toContain('<script>');
+    expect(formatted.email.subject).toContain('PRD-2026-881');
+
+    // Unconfigured test_alert returns 503 ALERTS_NOT_CONFIGURED
+    process.env.ADMIN_PASSWORD = 'ParadieseStrongAdmin!2026';
+    const { token } = createAdminSessionToken();
+    const cookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`;
+    mockGetDb.mockReturnValue({});
+
+    const noCfgRes = createRes();
+    await adminSettingsHandler(
+      { method: 'POST', headers: { cookie }, body: { action: 'test_alert' } },
+      noCfgRes
+    );
+    expect(noCfgRes.getStatus()).toBe(503);
+    expect(noCfgRes.getBody().code).toBe('ALERTS_NOT_CONFIGURED');
+
+    // Configure Telegram (2 chats) + Resend Email
+    process.env.TELEGRAM_BOT_TOKEN = '123456:fake-bot-token';
+    process.env.TELEGRAM_CHAT_ID = '111222,-100999';
+    process.env.RESEND_API_KEY = 're_fake_123';
+    process.env.ALERT_EMAIL_TO = 'owner@paradiese.in';
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, id: 'email_123' }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const deliveries = await sendOrderConfirmedAlerts({
+      order: {
+        orderNumber: 'PRD-2026-990',
+        shippingName: 'Asha Rao',
+        shippingPhone: '9920329133',
+        shippingAddress: 'Thane, Maharashtra, 421302',
+        paymentMethod: 'COD',
+        paymentStatus: 'COD_CONFIRMED',
+        totalPaise: 59900,
+        items: [{ productName: 'Moringa Powder (500 g)', quantity: 1, totalPaise: 59900 }],
+      },
+    });
+    expect(deliveries.every((d) => d.ok)).toBe(true);
+    // 2 Telegram targets + 1 Resend API call = 3 fetch calls
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Claim dedup test: already claimed order skips notifications cleanly
+    const mockDbDup = {
+      update: () => ({
+        set: () => ({
+          where: () => ({ returning: async () => [] }),
+        }),
+      }),
+    };
+    const dupClaim = await claimAndNotifyPrepaidOrder(mockDbDup, { orderNumber: 'PRD-2026-990' });
+    expect(dupClaim.claimed).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Settings POST test_alert sends successfully
+    const okTestRes = createRes();
+    await adminSettingsHandler(
+      { method: 'POST', headers: { cookie }, body: { action: 'test_alert' } },
+      okTestRes
+    );
+    expect(okTestRes.getStatus()).toBe(200);
+    expect(okTestRes.getBody().ok).toBe(true);
+
+    // AdminSettingsPanel test button renders Active pills & triggers callback
+    const onSendTestAlert = vi.fn(async () => ({ ok: true }));
+    render(
+      <AdminSettingsPanel
+        settings={{
+          announcementEnabled: true,
+          announcementText: 'Free shipping',
+          freeShippingThresholdPaise: 99900,
+          standardShippingPaise: 6000,
+          supportWhatsapp: '919920329133',
+          supportEmail: 'Paradiesesundrycrunchi@gmail.com',
+          showGstin: false,
+          gstin: '',
+          heroBannerNote: 'Small-Batch',
+          maintenanceMode: false,
+        }}
+        onSaveSettings={vi.fn()}
+        alertCapabilities={{
+          telegramConfigured: true,
+          emailConfigured: true,
+          alertEmailTo: 'owner@paradiese.in',
+        }}
+        onSendTestAlert={onSendTestAlert}
+      />
+    );
+
+    expect(screen.getAllByText('Active').length).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: /Send Test Order Alert/i }));
+    await waitFor(() => {
+      expect(onSendTestAlert).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Test alert delivered!/i)).toBeInTheDocument();
     });
   });
 });
