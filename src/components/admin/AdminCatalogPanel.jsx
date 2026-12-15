@@ -1,12 +1,27 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Plus, RefreshCw, Save, Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Link2,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+} from 'lucide-react';
 import AdminAddProductModal from './AdminAddProductModal';
 import { paiseToRupeesInput, rupeesInputToPaise } from './adminFormatters';
+import { prepareUploadPayload } from './imageUtils';
 
-function ProductAdminCard({ product, onSaveProduct }) {
+function ProductAdminCard({ product, onSaveProduct, onUploadImage, capabilities }) {
+  const fileInputRef = useRef(null);
   const [isActive, setIsActive] = useState(Boolean(product.isActive));
   const [b2bEnabled, setB2bEnabled] = useState(Boolean(product.b2bEnabled));
   const [tagline, setTagline] = useState(product.tagline || '');
+  const [imageUrl, setImageUrl] = useState(product.image || '');
+  const [showUrlEdit, setShowUrlEdit] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [variantDrafts, setVariantDrafts] = useState(() =>
     (product.variants || []).map((v) => ({
       sku: v.sku,
@@ -27,6 +42,43 @@ function ProductAdminCard({ product, onSaveProduct }) {
       prev.map((row) => (row.sku === sku ? { ...row, [field]: value } : row))
     );
     if (error) setError('');
+  };
+
+  const handlePhotoFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onUploadImage) return;
+
+    setError('');
+    setUploadingPhoto(true);
+    try {
+      const prepared = await prepareUploadPayload(file);
+      const upRes = await onUploadImage({
+        fileName: file.name || `${product.id}.webp`,
+        mimeType: prepared.mimeType,
+        base64Data: prepared.base64Data,
+      });
+      if (!upRes?.ok || !upRes.url) {
+        if (upRes?.code === 'STORAGE_NOT_CONFIGURED') {
+          setShowUrlEdit(true);
+          setError(
+            'Neon Storage keys are not configured on the server yet — paste an image URL below or add AWS_ACCESS_KEY_ID in Vercel.'
+          );
+        } else {
+          setError(upRes?.error || 'Could not upload new product photo.');
+        }
+        return;
+      }
+
+      setImageUrl(upRes.url);
+      await onSaveProduct({
+        productId: product.id,
+        image: upRes.url,
+        posterImage: upRes.url,
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -59,16 +111,27 @@ function ProductAdminCard({ product, onSaveProduct }) {
       });
     }
 
+    const trimmedImg = imageUrl.trim();
+    if (trimmedImg && !trimmedImg.startsWith('/images/') && !trimmedImg.startsWith('https://')) {
+      setError('Image URL must start with /images/ or https://.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     try {
-      await onSaveProduct({
+      const payload = {
         productId: product.id,
         tagline: tagline.trim(),
         isActive,
         b2bEnabled,
         variants: mappedVariants,
-      });
+      };
+      if (trimmedImg && trimmedImg !== product.image) {
+        payload.image = trimmedImg;
+        payload.posterImage = trimmedImg;
+      }
+      await onSaveProduct(payload);
     } finally {
       setSaving(false);
     }
@@ -81,13 +144,52 @@ function ProductAdminCard({ product, onSaveProduct }) {
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-16 h-16 rounded-xl object-cover bg-cream shrink-0 border border-forest/10"
-            loading="lazy"
-          />
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="shrink-0 flex flex-col items-center gap-1.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/webp,image/jpeg,image/png,image/*"
+              onChange={handlePhotoFileSelected}
+              aria-label={`Upload new photo for ${product.name}`}
+              className="sr-only"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingPhoto}
+              title={
+                capabilities?.storageConfigured === false
+                  ? 'Upload photo (or click URL below to paste a link)'
+                  : 'Click to upload a new photo'
+              }
+              className="group relative w-18 h-18 rounded-xl overflow-hidden bg-cream border border-forest/15 cursor-pointer"
+            >
+              <img
+                src={imageUrl || product.image}
+                alt={product.name}
+                className="w-full h-full object-cover transition-opacity group-hover:opacity-75"
+                loading="lazy"
+              />
+              <span className="absolute inset-x-0 bottom-0 bg-forest-deep/85 text-cream text-[9px] font-semibold py-0.5 flex items-center justify-center gap-1">
+                {uploadingPhoto ? (
+                  <Loader2 size={10} className="animate-spin" />
+                ) : (
+                  <Camera size={10} />
+                )}
+                {uploadingPhoto ? 'Uploading' : 'Change'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowUrlEdit((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-forest/80 hover:text-forest cursor-pointer"
+            >
+              <Link2 size={10} />
+              {showUrlEdit ? 'Hide URL' : 'Edit URL'}
+            </button>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-lg font-bold text-dark">{product.name}</h3>
               <span className="rounded-full bg-cream px-2.5 py-0.5 text-[10px] font-semibold uppercase text-forest">
@@ -112,6 +214,17 @@ function ProductAdminCard({ product, onSaveProduct }) {
               placeholder="Short product tagline"
               className="w-full max-w-xl rounded-lg border border-forest/15 bg-cream/35 px-3 py-1.5 text-xs text-dark focus:outline-none focus:border-forest"
             />
+
+            {showUrlEdit && (
+              <input
+                type="text"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                aria-label={`${product.name} image URL`}
+                placeholder="/images/products/... or https://..."
+                className="w-full max-w-xl rounded-lg border border-forest/20 bg-ivory px-3 py-1.5 text-[11px] font-mono text-dark focus:outline-none focus:border-forest"
+              />
+            )}
           </div>
         </div>
 
@@ -358,6 +471,8 @@ export default function AdminCatalogPanel({
               key={product.id}
               product={product}
               onSaveProduct={onSaveProduct}
+              onUploadImage={onUploadImage}
+              capabilities={capabilities}
             />
           ))}
         </div>

@@ -888,4 +888,118 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
       );
     });
   });
+
+  it('allows swapping product photo via PATCH /api/admin/catalog and inline Change Photo button', async () => {
+    process.env.ADMIN_PASSWORD = 'ParadieseStrongAdmin!2026';
+    const { token } = createAdminSessionToken();
+    const cookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`;
+
+    const updatedRows = [];
+    const fakeTx = {
+      update: () => ({
+        set: (payload) => {
+          updatedRows.push(payload);
+          return { where: () => ({ returning: async () => [] }) };
+        },
+      }),
+    };
+
+    const newImg =
+      'https://br-dark-wind-biyhz5cr.storage.c-5.ap-southeast-1.aws.neon.tech/product-images/tomato-real.webp';
+
+    let sIdx = 0;
+    mockGetDb.mockReturnValue({
+      transaction: async (cb) => cb(fakeTx),
+      select: () => ({
+        from: () => {
+          sIdx += 1;
+          if (sIdx === 1) {
+            return {
+              orderBy: async () => [
+                {
+                  id: 'tomato-powder',
+                  name: 'Tomato Powder',
+                  image: newImg,
+                  posterImage: newImg,
+                  isActive: true,
+                },
+              ],
+            };
+          }
+          if (sIdx === 2) return { orderBy: async () => [] };
+          return Promise.resolve([]);
+        },
+      }),
+    });
+
+    const badImgRes = createRes();
+    await adminCatalogHandler(
+      {
+        method: 'PATCH',
+        headers: { cookie },
+        body: { productId: 'tomato-powder', image: 'javascript:alert(1)' },
+      },
+      badImgRes
+    );
+    expect(badImgRes.getStatus()).toBe(400);
+
+    const okImgRes = createRes();
+    await adminCatalogHandler(
+      {
+        method: 'PATCH',
+        headers: { cookie },
+        body: { productId: 'tomato-powder', image: newImg },
+      },
+      okImgRes
+    );
+    expect(okImgRes.getStatus()).toBe(200);
+    expect(updatedRows[0]).toMatchObject({ image: newImg, posterImage: newImg });
+
+    const onUploadImage = vi.fn(async () => ({ ok: true, url: newImg }));
+    const onSaveProduct = vi.fn(async () => ({ ok: true }));
+
+    render(
+      <AdminCatalogPanel
+        products={[
+          {
+            id: 'tomato-powder',
+            name: 'Tomato Powder',
+            category: 'Vegetable Powder',
+            tagline: 'Rich tomato powder',
+            hsnCode: '071290',
+            gstRatePercent: 5,
+            image: '/images/products/tomato-showcase.webp',
+            isActive: true,
+            b2bEnabled: true,
+            variants: [
+              { sku: 'PRD-TOM-100', weightLabel: '100 g', pricePaise: 11900, mrpPaise: 14500, isActive: true, qtyAvailable: 100 },
+            ],
+          },
+        ]}
+        onSaveProduct={onSaveProduct}
+        onSyncCatalog={vi.fn()}
+        onUploadImage={onUploadImage}
+        onAiAutofill={vi.fn()}
+        onCreateProduct={vi.fn()}
+        capabilities={{ storageConfigured: true, aiConfigured: true }}
+        syncing={false}
+      />
+    );
+
+    const photoInput = screen.getByLabelText(/Upload new photo for Tomato Powder/i);
+    const fakePhoto = new File(['tomato-photo'], 'tomato.webp', { type: 'image/webp' });
+    fireEvent.change(photoInput, { target: { files: [fakePhoto] } });
+
+    await waitFor(() => {
+      expect(onUploadImage).toHaveBeenCalledTimes(1);
+      expect(onSaveProduct).toHaveBeenCalledWith({
+        productId: 'tomato-powder',
+        image: newImg,
+        posterImage: newImg,
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit URL/i }));
+    expect(screen.getByLabelText(/Tomato Powder image URL/i)).toHaveValue(newImg);
+  });
 });

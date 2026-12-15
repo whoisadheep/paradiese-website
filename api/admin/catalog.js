@@ -275,6 +275,12 @@ export default async function handler(req, res) {
         if (data.productName !== undefined) prodUpdates.name = data.productName;
         if (data.tagline !== undefined) prodUpdates.tagline = data.tagline;
         if (data.description !== undefined) prodUpdates.description = data.description;
+        if (data.image !== undefined) {
+          prodUpdates.image = data.image;
+          prodUpdates.posterImage = data.posterImage || data.image;
+        } else if (data.posterImage !== undefined) {
+          prodUpdates.posterImage = data.posterImage;
+        }
         if (data.isActive !== undefined) prodUpdates.isActive = data.isActive;
         if (data.b2bEnabled !== undefined) prodUpdates.b2bEnabled = data.b2bEnabled;
 

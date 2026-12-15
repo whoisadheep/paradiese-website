@@ -183,11 +183,25 @@ export const adminOrderPatchSchema = z.object({
     .transform((v) => (v ? sanitizePlainText(v, 1000) : '')),
 });
 
+const safeAssetUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine(
+    (val) =>
+      val.startsWith('/images/') ||
+      val.startsWith('https://'),
+    'Product image must be a verified HTTPS or site /images/ URL.'
+  );
+
 export const adminCatalogPatchSchema = z.object({
   productId: z.string().trim().min(1).max(80).optional(),
   productName: sanitizedString(2, 160).optional(),
   tagline: sanitizedString(2, 160).optional(),
   description: sanitizedString(5, 2000).optional(),
+  image: safeAssetUrlSchema.optional(),
+  posterImage: safeAssetUrlSchema.optional(),
   isActive: z.boolean().optional(),
   b2bEnabled: z.boolean().optional(),
   variants: z
@@ -218,18 +232,6 @@ export const storeSettingsUpdateSchema = z.object({
   heroBannerNote: sanitizedString(4, 160),
   maintenanceMode: z.boolean(),
 });
-
-const safeAssetUrlSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(255)
-  .refine(
-    (val) =>
-      val.startsWith('/images/') ||
-      val.startsWith('https://'),
-    'Product image must be a verified HTTPS or site /images/ URL.'
-  );
 
 export const adminImageUploadSchema = z.object({
   fileName: sanitizedString(1, 120).optional().default('product.webp'),
