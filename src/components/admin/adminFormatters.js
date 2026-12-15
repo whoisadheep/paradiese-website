@@ -39,13 +39,26 @@ export function sanitizeCsvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+export function getOrderCustomerView(order) {
+  const json = order?.shippingAddressJson || {};
+  const addressLine = [json.line1, json.line2].filter(Boolean).join(', ') || order?.shippingAddress || '';
+  return {
+    fullName: json.fullName || order?.shippingName || 'Customer',
+    phone: json.phone || order?.shippingPhone || '',
+    addressLine,
+    city: json.city || order?.shippingState || 'India',
+    state: json.state || order?.shippingState || '',
+    pincode: json.pincode || order?.shippingPincode || '',
+  };
+}
+
 export function buildOrdersCsv(orders) {
   const headers = [
     'Order Number',
     'Created At',
     'Customer',
     'Phone',
-    'City',
+    'Address / City',
     'State',
     'PIN',
     'Payment Method',
@@ -58,18 +71,18 @@ export function buildOrdersCsv(orders) {
   ];
 
   const rows = orders.map((order) => {
-    const addr = order.shippingAddressJson || {};
+    const addr = getOrderCustomerView(order);
     const itemsText = (order.items || [])
-      .map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`)
+      .map((i) => `${i.productName}${i.variantLabel ? ` (${i.variantLabel})` : ''} x${i.quantity}`)
       .join('; ');
     return [
       order.orderNumber,
       order.createdAt ? new Date(order.createdAt).toISOString() : '',
-      addr.fullName || '',
-      addr.phone || '',
-      addr.city || '',
-      addr.state || '',
-      addr.pincode || '',
+      addr.fullName,
+      addr.phone,
+      addr.addressLine || addr.city,
+      addr.state,
+      addr.pincode,
       order.paymentMethod,
       order.paymentStatus,
       order.fulfillmentStatus,

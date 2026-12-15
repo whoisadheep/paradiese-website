@@ -15,10 +15,12 @@ import {
   Lock,
   LogOut,
   Package,
+  PackageCheck,
   RefreshCw,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Terminal,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -31,6 +33,7 @@ import {
   badgeStyleForPayment,
   formatAdminDate,
   formatInr,
+  getOrderCustomerView,
 } from '../components/admin/adminFormatters';
 
 const TABS = [
@@ -875,37 +878,51 @@ export default function AdminPage() {
                 </div>
 
                 {unfulfilledQueue.length === 0 ? (
-                  <div className="rounded-xl bg-ivory border border-forest/10 p-6 text-center text-xs text-muted">
-                    All caught up! No unfulfilled or packed orders pending shipment.
+                  <div className="rounded-xl bg-ivory border border-forest/10 p-6 text-center space-y-2">
+                    <div className="w-10 h-10 mx-auto rounded-xl bg-cream flex items-center justify-center text-forest">
+                      {orders.length === 0 ? <Sparkles size={18} /> : <PackageCheck size={18} />}
+                    </div>
+                    <p className="text-xs font-bold text-dark">
+                      {orders.length === 0
+                        ? 'Ready for Your First Order'
+                        : 'All Caught Up — Zero Pending Dispatches'}
+                    </p>
+                    <p className="text-[11px] text-muted max-w-sm mx-auto">
+                      {orders.length === 0
+                        ? 'Confirmed Prepaid Razorpay and COD orders will appear here automatically for packing & AWB dispatch.'
+                        : 'Every received order has been packed, shipped, delivered, or closed.'}
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {unfulfilledQueue.map((ord) => (
-                      <div
-                        key={ord.orderNumber}
-                        className="rounded-xl bg-ivory border border-forest/10 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-mono font-bold text-forest">{ord.orderNumber}</div>
-                          <div className="text-[11px] text-muted truncate">
-                            {ord.shippingAddressJson?.fullName || 'Customer'} •{' '}
-                            {ord.shippingAddressJson?.city || 'India'}
+                    {unfulfilledQueue.map((ord) => {
+                      const customer = getOrderCustomerView(ord);
+                      return (
+                        <div
+                          key={ord.orderNumber}
+                          className="rounded-xl bg-ivory border border-forest/10 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-mono font-bold text-forest">{ord.orderNumber}</div>
+                            <div className="text-[11px] text-muted truncate">
+                              {customer.fullName} • {customer.city}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeStyleForPayment(
+                                ord.paymentStatus
+                              )}`}
+                            >
+                              {ord.paymentStatus}
+                            </span>
+                            <span className="font-bold text-dark tabular-nums">
+                              {formatInr(ord.totalPaise || 0)}
+                            </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeStyleForPayment(
-                              ord.paymentStatus
-                            )}`}
-                          >
-                            {ord.paymentStatus}
-                          </span>
-                          <span className="font-bold text-dark tabular-nums">
-                            {formatInr(ord.totalPaise || 0)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -919,9 +936,21 @@ export default function AdminPage() {
               </div>
 
               {webhooks.length === 0 ? (
-                <p className="text-xs text-muted">
-                  No verified webhook events recorded yet. Paid Razorpay events appear here automatically.
-                </p>
+                <div className="rounded-xl bg-ivory border border-forest/10 px-4 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-dark">No Webhook Events Logged Yet</p>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Verified Razorpay payment.captured and order.paid events appear here automatically once customers pay online.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="rounded-full border border-forest/20 bg-cream/55 hover:bg-forest hover:text-cream px-3.5 py-1.5 text-[11px] font-semibold text-forest transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                  >
+                    Configure Alerts →
+                  </button>
+                </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

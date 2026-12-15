@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Building2, Mail, MessageCircle, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, ExternalLink, Mail, MessageCircle, Save } from 'lucide-react';
 import {
   badgeStyleForB2b,
   formatAdminDate,
@@ -176,9 +177,37 @@ export default function AdminB2BPanel({ enquiries, onSaveB2B }) {
         </span>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center text-sm text-muted">
-          No B2B quote requests in this status yet.
+      {enquiries.length === 0 ? (
+        <div className="rounded-3xl bg-cream/40 border border-forest/12 px-6 py-12 text-center space-y-3 max-w-2xl mx-auto">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-ivory border border-forest/15 flex items-center justify-center text-forest shadow-2xs">
+            <Building2 size={22} />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-serif text-2xl font-bold text-dark">No B2B Quote Enquiries Yet</h3>
+            <p className="text-xs sm:text-sm text-muted max-w-md mx-auto leading-relaxed">
+              Bulk, hotel, and distributor requests submitted on your Wholesale page will show up here with GSTIN details and 1-click WhatsApp &amp; Email replies.
+            </p>
+          </div>
+          <div className="pt-1">
+            <Link
+              to="/wholesale"
+              className="inline-flex items-center gap-1.5 rounded-full bg-forest hover:bg-forest-deep text-cream px-5 py-2.5 text-xs font-semibold transition-colors"
+            >
+              <span>Preview Wholesale Page</span>
+              <ExternalLink size={12} />
+            </Link>
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center space-y-3">
+          <p className="text-sm font-medium text-dark">No B2B quote requests in this status.</p>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('ALL')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-ivory hover:bg-cream px-4 py-1.5 text-xs font-semibold text-forest cursor-pointer"
+          >
+            Show All Leads
+          </button>
         </div>
       ) : (
         <div className="space-y-3">

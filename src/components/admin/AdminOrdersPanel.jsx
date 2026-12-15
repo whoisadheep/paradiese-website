@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronUp,
   Download,
+  ExternalLink,
   MessageCircle,
   Package,
   Save,
   Search,
+  ShoppingBag,
   Truck,
 } from 'lucide-react';
 import {
@@ -15,6 +18,7 @@ import {
   buildOrdersCsv,
   formatAdminDate,
   formatInr,
+  getOrderCustomerView,
   normalizeIndianWhatsapp,
 } from './adminFormatters';
 
@@ -30,7 +34,7 @@ function OrderCard({ order, onSaveOrder }) {
   const [adminNotes, setAdminNotes] = useState(order.adminNotes || '');
   const [saving, setSaving] = useState(false);
 
-  const addr = order.shippingAddressJson || {};
+  const addr = getOrderCustomerView(order);
   const waPhone = normalizeIndianWhatsapp(addr.phone);
   const trackingMessage = encodeURIComponent(
     `Hello ${addr.fullName || 'Customer'}, update from Paradiese Sundry Crunchy for Order ${order.orderNumber}:\n` +
@@ -121,11 +125,16 @@ function OrderCard({ order, onSaveOrder }) {
                     <div className="min-w-0">
                       <div className="font-semibold text-dark truncate">{item.productName}</div>
                       <div className="text-[11px] text-muted">
-                        {item.variantLabel} × {item.quantity} • SKU {item.sku} • HSN {item.hsnCode}
+                        {item.variantLabel ? `${item.variantLabel} × ` : 'Qty '}
+                        {item.quantity} • SKU {item.sku} • HSN {item.hsnCode}
                       </div>
                     </div>
                     <div className="font-bold text-forest tabular-nums shrink-0">
-                      {formatInr(item.lineTotalPaise || 0)}
+                      {formatInr(
+                        item.lineTotalPaise ??
+                          item.totalPaise ??
+                          (item.unitPricePaise || 0) * item.quantity
+                      )}
                     </div>
                   </div>
                 ))}
@@ -166,13 +175,11 @@ function OrderCard({ order, onSaveOrder }) {
                 <span>Delivery Address</span>
               </div>
               <p className="font-semibold text-dark">{addr.fullName}</p>
-              <p className="text-muted">Mobile: {addr.phone}</p>
-              <p className="text-dark/90">
-                {addr.line1}
-                {addr.line2 ? `, ${addr.line2}` : ''}
-              </p>
+              <p className="text-muted">Mobile: {addr.phone || '—'}</p>
+              <p className="text-dark/90">{addr.addressLine}</p>
               <p className="font-medium text-forest">
-                {addr.city}, {addr.state} — {addr.pincode}
+                {[addr.city, addr.state].filter(Boolean).join(', ')}
+                {addr.pincode ? ` — ${addr.pincode}` : ''}
               </p>
               {waPhone && (
                 <a
@@ -290,10 +297,10 @@ export default function AdminOrdersPanel({ orders, onSaveOrder }) {
     return orders.filter((order) => {
       if (statusFilter !== 'ALL' && order.fulfillmentStatus !== statusFilter) return false;
       if (!q) return true;
-      const addr = order.shippingAddressJson || {};
-      const hay = `${order.orderNumber} ${addr.fullName || ''} ${addr.phone || ''} ${
-        addr.city || ''
-      } ${order.trackingNumber || ''}`.toLowerCase();
+      const addr = getOrderCustomerView(order);
+      const hay = `${order.orderNumber} ${addr.fullName} ${addr.phone} ${addr.addressLine} ${
+        addr.city
+      } ${addr.state} ${addr.pincode} ${order.trackingNumber || ''}`.toLowerCase();
       return hay.includes(q);
     });
   }, [orders, search, statusFilter]);
@@ -355,9 +362,42 @@ export default function AdminOrdersPanel({ orders, onSaveOrder }) {
         </button>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center text-sm text-muted">
-          No customer orders match your current filter.
+      {orders.length === 0 ? (
+        <div className="rounded-3xl bg-cream/40 border border-forest/12 px-6 py-12 text-center space-y-3 max-w-2xl mx-auto">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-ivory border border-forest/15 flex items-center justify-center text-forest shadow-2xs">
+            <ShoppingBag size={22} />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-serif text-2xl font-bold text-dark">No Customer Orders Yet</h3>
+            <p className="text-xs sm:text-sm text-muted max-w-md mx-auto leading-relaxed">
+              Your store is starting fresh! Live Prepaid Razorpay and Cash on Delivery orders will appear here with full GST details, AWB tracking, and 1-click WhatsApp updates.
+            </p>
+          </div>
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 rounded-full bg-forest hover:bg-forest-deep text-cream px-5 py-2.5 text-xs font-semibold transition-colors"
+            >
+              <span>Preview Live Storefront</span>
+              <ExternalLink size={12} />
+            </Link>
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl bg-cream/40 border border-forest/10 p-10 text-center space-y-3">
+          <p className="text-sm font-medium text-dark">
+            No customer orders match your current search or status filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setStatusFilter('ALL');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-ivory hover:bg-cream px-4 py-1.5 text-xs font-semibold text-forest cursor-pointer"
+          >
+            Reset Filters
+          </button>
         </div>
       ) : (
         <div className="space-y-3">

@@ -51,6 +51,8 @@ import {
 import { brandInfo, products as fallbackProducts } from '../../src/data/products.js';
 import { CartProvider } from '../../src/context/CartContext';
 import AdminCatalogPanel from '../../src/components/admin/AdminCatalogPanel';
+import AdminOrdersPanel from '../../src/components/admin/AdminOrdersPanel';
+import AdminB2BPanel from '../../src/components/admin/AdminB2BPanel';
 import AdminSettingsPanel from '../../src/components/admin/AdminSettingsPanel';
 import ProductCard from '../../src/components/ProductCard';
 import AdminPage from '../../src/pages/AdminPage';
@@ -1281,5 +1283,61 @@ describe('Admin Security, API Endpoints & Dashboard UI', () => {
       expect(onSendTestAlert).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/Test alert delivered!/i)).toBeInTheDocument();
     });
+  });
+
+  it('renders clean fresh empty states for zero orders and zero B2B leads and maps live DB order columns', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <AdminOrdersPanel orders={[]} onSaveOrder={vi.fn()} />
+        <AdminB2BPanel enquiries={[]} onSaveB2B={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: /No Customer Orders Yet/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /No B2B Quote Enquiries Yet/i })).toBeInTheDocument();
+    unmount();
+
+    // Live Drizzle flat schema row (shippingName / shippingPhone / shippingAddress / totalPaise)
+    render(
+      <MemoryRouter>
+        <AdminOrdersPanel
+          orders={[
+            {
+              orderNumber: 'PRD-LIVE-101',
+              createdAt: '2026-12-15T10:00:00.000Z',
+              paymentMethod: 'COD',
+              paymentStatus: 'COD_CONFIRMED',
+              fulfillmentStatus: 'UNFULFILLED',
+              shippingName: 'Neha Kulkarni',
+              shippingPhone: '9820099112',
+              shippingAddress: '12 MG Road, Bhiwandi, Maharashtra, 421302',
+              shippingState: 'Maharashtra',
+              shippingPincode: '421302',
+              subtotalPaise: 45619,
+              cgstPaise: 1140,
+              sgstPaise: 1141,
+              igstPaise: 0,
+              shippingPaise: 6000,
+              totalPaise: 53900,
+              items: [
+                {
+                  id: 1,
+                  sku: 'PRD-TOM-500',
+                  productName: 'Tomato Powder (500 g)',
+                  hsnCode: '071290',
+                  quantity: 1,
+                  totalPaise: 47900,
+                },
+              ],
+            },
+          ]}
+          onSaveOrder={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getAllByText('Neha Kulkarni').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/12 MG Road, Bhiwandi/i)).toBeInTheDocument();
+    expect(screen.getByText('₹479.00')).toBeInTheDocument();
   });
 });
