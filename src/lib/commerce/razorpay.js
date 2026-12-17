@@ -88,11 +88,66 @@ export function sha256Hex(rawBody) {
   return crypto.createHash('sha256').update(rawBody).digest('hex');
 }
 
+function getOrderReceiptSecret() {
+  const raw =
+    process.env.AUTH_SECRET ||
+    process.env.RAZORPAY_KEY_SECRET ||
+    process.env.ADMIN_PASSWORD ||
+    '';
+  if (raw) {
+    return crypto
+      .createHmac('sha256', 'paradiese-receipt-key-v1')
+      .update(raw)
+      .digest('hex');
+  }
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    return null;
+  }
+  return 'paradiese-local-dev-receipt-secret-v1';
+}
+
 /**
- * Generate a readable, unique Paradiese order reference (PRD-YYYYMMDD-XXXXXX).
+ * Generate a 40-bit CSPRNG order reference (PRD-YYYYMMDD-XXXXXXXXXX).
  */
 export function generateOrderNumber() {
   const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const randomPart = crypto.randomBytes(3).toString('hex').toUpperCase();
+  const randomPart = crypto.randomBytes(5).toString('hex').toUpperCase();
   return `PRD-${datePart}-${randomPart}`;
+}
+
+/**
+ * Mint an order-bound HMAC-SHA256 receipt token so /orders/:orderNumber refreshes remain private.
+ * @param {string} orderNumber
+ * @returns {string | null}
+ */
+export function createOrderReceiptToken(orderNumber) {
+  const secret = getOrderReceiptSecret();
+  if (!secret || typeof orderNumber !== 'string' || !orderNumber.trim()) {
+    return null;
+  }
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`paradiese-order-receipt-v1:${orderNumber.trim()}`)
+    .digest('base64url')
+    .slice(0, 24);
+}
+
+/**
+ * Constant-time verification of an order receipt token.
+ * @param {string} orderNumber
+ * @param {string | null | undefined} candidateToken
+ * @returns {boolean}
+ */
+export function verifyOrderReceiptToken(orderNumber, candidateToken) {
+  if (typeof candidateToken !== 'string' || !candidateToken.trim()) {
+    return false;
+  }
+  const expected = createOrderReceiptToken(orderNumber);
+  if (!expected) return false;
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const candidateBuf = Buffer.from(candidateToken.trim(), 'utf8');
+  if (expectedBuf.length !== candidateBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
 }

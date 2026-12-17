@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { comboBundles, products } from '../../src/data/products';
 import { CartProvider } from '../../src/context/CartContext';
 import {
+  createOrderReceiptToken,
   generateOrderNumber,
+  verifyOrderReceiptToken,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../../src/lib/commerce/razorpay';
@@ -132,9 +134,15 @@ describe('Razorpay Cryptographic Signature Verification', () => {
     ).toBe(false);
   });
 
-  it('generates readable PRD-YYYYMMDD-XXXXXX order numbers', () => {
+  it('generates readable high-entropy PRD-YYYYMMDD-XXXXXXXXXX order numbers and validates receipt HMAC tokens', () => {
     const orderNo = generateOrderNumber();
-    expect(orderNo).toMatch(/^PRD-\d{8}-[A-F0-9]{6}$/);
+    expect(orderNo).toMatch(/^PRD-\d{8}-[A-F0-9]{10}$/);
+
+    const token = createOrderReceiptToken(orderNo);
+    expect(token).toBeTruthy();
+    expect(verifyOrderReceiptToken(orderNo, token)).toBe(true);
+    expect(verifyOrderReceiptToken('PRD-20261217-DEADBEEF00', token)).toBe(false);
+    expect(verifyOrderReceiptToken(orderNo, 'tampered-token')).toBe(false);
   });
 });
 
@@ -540,6 +548,15 @@ describe('EGM Break Tests & Regression Protections', () => {
     const badGet = createMockRes();
     await getOrderHandler({ method: 'GET', query: { orderNumber: 'invalid-ref' } }, badGet);
     expect(badGet.statusCode).toBe(400);
+    expect(badGet.headers['Cache-Control']).toBe('private, no-store');
+
+    const unauthGet = createMockRes();
+    await getOrderHandler(
+      { method: 'GET', query: { orderNumber: 'PRD-20261210-AA11BB22CC' } },
+      unauthGet
+    );
+    expect(unauthGet.statusCode).toBe(401);
+    expect(unauthGet.body.requiresVerification).toBe(true);
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
@@ -557,6 +574,110 @@ describe('EGM Break Tests & Regression Protections', () => {
 
     expect(await screen.findByText(/Order record unavailable/i)).toBeInTheDocument();
     expect(screen.queryByText(/Paid Online \(Razorpay\)/i)).not.toBeInTheDocument();
+  });
+
+  it('enforces token or PIN/phone verification on /api/orders/:orderNumber and unlocks via OrderSuccessPage form', async () => {
+    const orderRef = 'PRD-20261217-AABBCCDDEE';
+    const validToken = createOrderReceiptToken(orderRef);
+
+    mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [
+              {
+                orderNumber: orderRef,
+                paymentMethod: 'PREPAID',
+                paymentStatus: 'PAID',
+                fulfillmentStatus: 'SHIPPED',
+                subtotalPaise: 14900,
+                shippingPaise: 6000,
+                totalPaise: 20900,
+                shippingState: 'Maharashtra',
+                shippingPincode: '421302',
+                shippingPhone: '+919920329133',
+                courierName: 'Delhivery',
+                trackingNumber: 'DLV123456',
+                createdAt: new Date('2026-12-17T06:00:00Z'),
+              },
+            ],
+          }),
+        }),
+      }),
+    };
+
+    try {
+      // Wrong PIN returns uniform 404 (no existence oracle)
+      const badVerifyRes = createMockRes();
+      await getOrderHandler(
+        { method: 'GET', query: { orderNumber: orderRef, verify: '110001' } },
+        badVerifyRes
+      );
+      expect(badVerifyRes.statusCode).toBe(404);
+      expect(badVerifyRes.body.requiresVerification).toBe(true);
+
+      // Valid last 4 digits of phone returns 200 without PII
+      const phoneVerifyRes = createMockRes();
+      await getOrderHandler(
+        { method: 'GET', query: { orderNumber: orderRef, verify: '9133' } },
+        phoneVerifyRes
+      );
+      expect(phoneVerifyRes.statusCode).toBe(200);
+      expect(phoneVerifyRes.body.order.trackingNumber).toBe('DLV123456');
+      expect(phoneVerifyRes.body.order.shippingPhone).toBeUndefined();
+      expect(phoneVerifyRes.body.order.shippingPincode).toBeUndefined();
+
+      // Valid HMAC token returns 200
+      const tokenRes = createMockRes();
+      await getOrderHandler(
+        { method: 'GET', query: { orderNumber: orderRef, token: validToken } },
+        tokenRes
+      );
+      expect(tokenRes.statusCode).toBe(200);
+      expect(tokenRes.body.order.paymentStatus).toBe('PAID');
+    } finally {
+      mockDb = null;
+    }
+
+    // OrderSuccessPage prompts for PIN/mobile verification on 401 and unlocks on valid submission
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ requiresVerification: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          order: {
+            orderNumber: orderRef,
+            paymentMethod: 'PREPAID',
+            paymentStatus: 'PAID',
+            fulfillmentStatus: 'SHIPPED',
+            shippingState: 'Maharashtra',
+            courierName: 'Delhivery',
+            trackingNumber: 'DLV123456',
+            totals: { totalPaise: 20900 },
+          },
+        }),
+      });
+
+    render(
+      <MemoryRouter initialEntries={[`/orders/${orderRef}`]}>
+        <Routes>
+          <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const verifyInput = await screen.findByLabelText(/Delivery PIN \(6 digits\) or Mobile Last 4/i);
+    fireEvent.change(verifyInput, { target: { value: '9133' } });
+    fireEvent.click(screen.getByRole('button', { name: /View Order Status/i }));
+
+    expect(await screen.findByText(/Delhivery • DLV123456/i)).toBeInTheDocument();
+    expect(screen.getByText(/Paid Online \(Razorpay\)/i)).toBeInTheDocument();
   });
 
   it('lists North-East states and Union Territories in Checkout and shows clean unknown collection fallback', () => {

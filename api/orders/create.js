@@ -10,7 +10,11 @@ import {
 } from '../../src/db/schema.js';
 import { calculateOrderTotals } from '../../src/lib/commerce/money.js';
 import { sendOrderConfirmedAlerts } from '../../src/lib/commerce/notifications.js';
-import { generateOrderNumber, getRazorpayClient } from '../../src/lib/commerce/razorpay.js';
+import {
+  createOrderReceiptToken,
+  generateOrderNumber,
+  getRazorpayClient,
+} from '../../src/lib/commerce/razorpay.js';
 import { orderCreateRequestSchema } from '../../src/lib/commerce/schemas.js';
 
 const MAX_PER_SKU_QUANTITY = 99;
@@ -282,6 +286,7 @@ export default async function handler(req, res) {
     return res.status(201).json({
       ok: true,
       orderNumber,
+      receiptToken: createOrderReceiptToken(orderNumber),
       paymentMethod,
       paymentStatus: paymentMethod === 'COD' ? 'COD_CONFIRMED' : 'PENDING',
       totals: {

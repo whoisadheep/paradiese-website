@@ -371,11 +371,18 @@ export default function CheckoutPage() {
         return;
       }
 
+      const buildReceiptUrl = (orderNumber, receiptToken) =>
+        receiptToken
+          ? `/orders/${orderNumber}?token=${encodeURIComponent(receiptToken)}`
+          : `/orders/${orderNumber}`;
+
       if (paymentMethod === 'COD') {
         const navPayload = { order: createData, address: parsedAddress.data, items };
         saveOrderReceiptSession(createData.orderNumber, navPayload);
         clearCart();
-        navigate(`/orders/${createData.orderNumber}`, { state: navPayload });
+        navigate(buildReceiptUrl(createData.orderNumber, createData.receiptToken), {
+          state: navPayload,
+        });
         return;
       }
 
@@ -440,7 +447,9 @@ export default function CheckoutPage() {
                 };
                 saveOrderReceiptSession(createData.orderNumber, pendingReceipt);
                 clearCart();
-                navigate(`/orders/${createData.orderNumber}`, { state: pendingReceipt });
+                navigate(buildReceiptUrl(createData.orderNumber, createData.receiptToken), {
+                  state: pendingReceipt,
+                });
                 return;
               }
               setServerError(verifyData.error || 'Payment verification failed.');
@@ -450,7 +459,9 @@ export default function CheckoutPage() {
 
             saveOrderReceiptSession(createData.orderNumber, baseReceipt);
             clearCart();
-            navigate(`/orders/${createData.orderNumber}`, { state: baseReceipt });
+            navigate(buildReceiptUrl(createData.orderNumber, createData.receiptToken), {
+              state: baseReceipt,
+            });
           } catch {
             const pendingReceipt = {
               ...baseReceipt,
@@ -458,7 +469,9 @@ export default function CheckoutPage() {
             };
             saveOrderReceiptSession(createData.orderNumber, pendingReceipt);
             clearCart();
-            navigate(`/orders/${createData.orderNumber}`, { state: pendingReceipt });
+            navigate(buildReceiptUrl(createData.orderNumber, createData.receiptToken), {
+              state: pendingReceipt,
+            });
           }
         },
       });
