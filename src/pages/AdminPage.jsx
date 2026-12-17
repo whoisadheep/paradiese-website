@@ -29,6 +29,7 @@ import AdminB2BPanel from '../components/admin/AdminB2BPanel';
 import AdminCatalogPanel from '../components/admin/AdminCatalogPanel';
 import AdminOrdersPanel from '../components/admin/AdminOrdersPanel';
 import AdminSettingsPanel from '../components/admin/AdminSettingsPanel';
+import ThemeToggle from '../components/ThemeToggle';
 import {
   badgeStyleForPayment,
   formatAdminDate,
@@ -623,6 +624,7 @@ export default function AdminPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle className="w-9 h-9" />
             <button
               type="button"
               onClick={loadDashboardData}

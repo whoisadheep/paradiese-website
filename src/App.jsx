@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ReactLenis, useLenis } from 'lenis/react';
+import { ThemeProvider } from './context/ThemeContext';
 import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
 import LoadingScreen from './components/LoadingScreen';
@@ -82,25 +83,27 @@ export default function App() {
   const closeCart = useCallback(() => setCartOpen(false), []);
 
   return (
-    <BrowserRouter>
-      <StoreProvider>
-        <CartProvider>
-          <ReactLenis
-            root
-            options={{
-              lerp: 0.08,
-              duration: 1.2,
-              smoothWheel: true,
-              wheelMultiplier: 1,
-              touchMultiplier: 1.6,
-              infinite: false,
-            }}
-          >
-            <ScrollToTopOnRoute />
-            <AppShell cartOpen={cartOpen} openCart={openCart} closeCart={closeCart} />
-          </ReactLenis>
-        </CartProvider>
-      </StoreProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <StoreProvider>
+          <CartProvider>
+            <ReactLenis
+              root
+              options={{
+                lerp: 0.08,
+                duration: 1.2,
+                smoothWheel: true,
+                wheelMultiplier: 1,
+                touchMultiplier: 1.6,
+                infinite: false,
+              }}
+            >
+              <ScrollToTopOnRoute />
+              <AppShell cartOpen={cartOpen} openCart={openCart} closeCart={closeCart} />
+            </ReactLenis>
+          </CartProvider>
+        </StoreProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

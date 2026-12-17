@@ -22,6 +22,7 @@ import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 import { setBodyScrollLocked } from '../lib/scrollLock';
+import ThemeToggle from './ThemeToggle';
 
 export default function Navbar({ onOpenCart }) {
   const lenis = useLenis();
@@ -178,6 +179,8 @@ export default function Navbar({ onOpenCart }) {
 
           {/* Right E-Commerce Utility Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <ThemeToggle />
+
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

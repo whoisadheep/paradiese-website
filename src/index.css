@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-forest: #123F2A;
   --color-forest-deep: #092D1D;
@@ -14,6 +16,62 @@
   --font-serif: 'Playfair Display', Georgia, serif;
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --breakpoint-xs: 30rem;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Dark Mode Palette (Deep Botanical Pine & Warm Ivory) ── */
+html.dark {
+  color-scheme: dark;
+  --color-ivory: #0B120D;
+  --color-cream: #15221A;
+  --color-dark: #F2ECE0;
+  --color-muted: #9EAE9E;
+  --color-forest: #1E6341;
+  --color-forest-deep: #071910;
+  --color-forest-light: #2E7D55;
+  --color-leaf: #8DB35B;
+  --color-gold: #DEB04F;
+}
+
+/* Re-scope cream inside naturally dark forest bands so overlays, badges, and gold CTAs retain cream highlights */
+html.dark .bg-forest,
+html.dark .bg-forest-deep,
+html.dark .modal-overlay {
+  --color-cream: #F5EFE2;
+}
+
+/* Preserve legible warm cream ink & crisp mint accents across interactive states in dark mode */
+html.dark .text-cream,
+html.dark .hover\:text-cream:hover,
+html.dark .group:hover .group-hover\:text-cream {
+  color: #F5EFE2;
+}
+html.dark .text-cream\/90 { color: rgba(245, 239, 226, 0.9); }
+html.dark .text-cream\/85 { color: rgba(245, 239, 226, 0.85); }
+html.dark .text-cream\/80 { color: rgba(245, 239, 226, 0.8); }
+html.dark .text-cream\/75 { color: rgba(245, 239, 226, 0.75); }
+html.dark .text-cream\/70 { color: rgba(245, 239, 226, 0.7); }
+html.dark .text-cream\/65 { color: rgba(245, 239, 226, 0.65); }
+html.dark .text-cream\/60 { color: rgba(245, 239, 226, 0.6); }
+html.dark .text-cream\/50 { color: rgba(245, 239, 226, 0.5); }
+
+html.dark .text-forest,
+html.dark .hover\:text-forest:hover,
+html.dark .group:hover .group-hover\:text-forest {
+  color: #8FD8A5;
+}
+html.dark .text-forest\/80 { color: rgba(143, 216, 165, 0.82); }
+html.dark .text-forest\/70 { color: rgba(143, 216, 165, 0.72); }
+html.dark .text-forest\/60 { color: rgba(143, 216, 165, 0.62); }
+html.dark .hover\:text-forest-deep:hover { color: #B9F3CA; }
+
+/* Ensure active primary buttons with both bg-forest and text-cream keep bright cream ink */
+html.dark .bg-forest.text-cream,
+html.dark .hover\:bg-forest:hover.hover\:text-cream:hover,
+html.dark .hover\:bg-forest:hover .group-hover\:text-cream {
+  color: #F5EFE2;
 }
 
 @import "lenis/dist/lenis.css";
@@ -142,11 +200,25 @@ body {
   box-shadow: 0 1px 8px rgba(18, 63, 42, 0.06);
 }
 
+html.dark .navbar-scrolled {
+  background-color: rgba(11, 18, 13, 0.92);
+  border-bottom: 1px solid rgba(245, 239, 226, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .product-card:hover {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
 /* Focus styles */
 :focus-visible {
   outline: 2px solid var(--color-forest);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+html.dark :focus-visible {
+  outline-color: #8FD8A5;
 }
 
 /* Custom scrollbar */
@@ -167,9 +239,100 @@ body {
   background: var(--color-forest-deep);
 }
 
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2E7D55;
+}
+
 /* Modal overlay */
 .modal-overlay {
   background: rgba(9, 45, 29, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+}
+
+/* ── Liquid Theme Spread Animation (View Transitions + Viscous Wave) ── */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition]::view-transition-new(root) {
+  z-index: 2147483645;
+}
+
+.theme-liquid-wave {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483646;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+}
+
+.theme-liquid-wave--dark {
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(11, 18, 13, 0.35) 74%,
+    rgba(30, 99, 65, 0.34) 82%,
+    rgba(143, 216, 165, 0.22) 89%,
+    transparent 96%
+  );
+  filter: blur(10px);
+}
+
+.theme-liquid-wave--light {
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(255, 253, 247, 0.38) 76%,
+    rgba(222, 176, 79, 0.28) 85%,
+    transparent 95%
+  );
+  filter: blur(10px);
+}
+
+.theme-liquid-fallback {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483646;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+}
+
+.theme-liquid-fallback--dark {
+  background: radial-gradient(
+    circle,
+    #0B120D 0%,
+    #091710 70%,
+    rgba(30, 99, 65, 0.85) 88%,
+    transparent 100%
+  );
+}
+
+.theme-liquid-fallback--light {
+  background: radial-gradient(
+    circle,
+    #FFFDF7 0%,
+    #F8F4E9 72%,
+    rgba(222, 176, 79, 0.65) 89%,
+    transparent 100%
+  );
+}
+
+.theme-toggle-btn {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-toggle-btn {
+    transition: transform 180ms var(--ease-out), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+  .theme-toggle-btn:hover {
+    transform: scale(1.06);
+  }
 }

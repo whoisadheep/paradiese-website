@@ -57,7 +57,7 @@ export default function ProductCard({ product }) {
       aria-label={`View ${product.name} details and nutrition`}
     >
       {/* ── Unified Studio Showcase Frame with Hover Cross-Preview ── */}
-      <div className="overflow-hidden bg-[#EFEAD9] relative">
+      <div className="overflow-hidden bg-[#EFEAD9] dark:bg-[#192920] relative">
         <div className="aspect-[4/3] overflow-hidden relative">
           <img
             src={product.image}
