@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { brandInfo } from '../data/products';
 import { useStore } from '../context/StoreContext';
+import { usePageSeo } from '../hooks/usePageSeo';
 import { formatInr } from '../lib/commerce/money';
 
 function readOrderReceiptSession(orderNumber) {
@@ -56,12 +57,12 @@ export default function OrderSuccessPage() {
   const address = initialReceipt?.address || null;
   const order = initialReceipt?.order || fetchedOrder;
 
-  useEffect(() => {
-    document.title = `Order ${orderNumber} | PARADIESE — Sundry Crunchy`;
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, [orderNumber]);
+  usePageSeo({
+    title: `Order ${orderNumber} | PARADIESE — Sundry Crunchy`,
+    description: 'Private order confirmation and dispatch tracking for Paradiese Sundry Crunchy.',
+    path: `/orders/${orderNumber}`,
+    noindex: true,
+  });
 
   useEffect(() => {
     if (initialReceipt?.order || !orderNumber) {

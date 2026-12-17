@@ -30,6 +30,7 @@ import AdminCatalogPanel from '../components/admin/AdminCatalogPanel';
 import AdminOrdersPanel from '../components/admin/AdminOrdersPanel';
 import AdminSettingsPanel from '../components/admin/AdminSettingsPanel';
 import ThemeToggle from '../components/ThemeToggle';
+import { usePageSeo } from '../hooks/usePageSeo';
 import {
   badgeStyleForPayment,
   formatAdminDate,
@@ -93,12 +94,12 @@ export default function AdminPage() {
     setToast({ type, text, id: Date.now() });
   }, []);
 
-  useEffect(() => {
-    document.title = 'Admin Portal | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Admin Portal | PARADIESE — Sundry Crunchy',
+    description: 'Storefront operations and inventory management for Paradiese Sundry Crunchy.',
+    path: '/admin',
+    noindex: true,
+  });
 
   useEffect(() => {
     if (!toast) return undefined;

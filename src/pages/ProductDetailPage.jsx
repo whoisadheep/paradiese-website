@@ -26,6 +26,7 @@ import { calculatePer100gPaise, formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
 import { buildProductJsonLd, safeJsonLdStringify } from '../lib/commerce/seo';
 import ProductCard from '../components/ProductCard';
+import { usePageSeo } from '../hooks/usePageSeo';
 
 function getEstimatedDeliveryRange() {
   const start = new Date();
@@ -70,14 +71,17 @@ function ProductDetailContent({ slug, onOpenCart }) {
     }
   }, [slug, lenis]);
 
-  useEffect(() => {
-    if (!product) return undefined;
-    const prevTitle = document.title;
-    document.title = `${product.name} | PARADIESE — Sundry Crunchy`;
-    return () => {
-      document.title = prevTitle;
-    };
-  }, [product]);
+  usePageSeo({
+    title: product
+      ? `${product.name} | PARADIESE — Sundry Crunchy`
+      : 'Product Not Found | PARADIESE — Sundry Crunchy',
+    description: product
+      ? `${product.tagline}. ${product.description}`.slice(0, 158)
+      : 'Explore dehydrated vegetable, spice, and superfood powders from Paradiese Sundry Crunchy.',
+    path: product ? `/products/${product.slug}` : '/shop',
+    image: product?.posterImage || product?.image,
+    noindex: !product,
+  });
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];

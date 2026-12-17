@@ -1,18 +1,18 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 import { brandInfo } from '../data/products';
 import BrandStory from '../components/BrandStory';
 import QualitySection from '../components/QualitySection';
 import CulinarySection from '../components/CulinarySection';
+import { usePageSeo } from '../hooks/usePageSeo';
 
 export default function AboutPage() {
-  useEffect(() => {
-    document.title = 'Our Story & Quality Standards | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Our Story & Quality Standards | PARADIESE — Sundry Crunchy',
+    description:
+      'Learn how Paradiese dehydrates pure Indian tomatoes, onions, garlic, spices, and moringa without preservatives at our Bhiwandi facility.',
+    path: '/about',
+  });
 
   return (
     <div className="pt-24 sm:pt-28 lg:pt-32 bg-ivory">

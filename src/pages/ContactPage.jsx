@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, HelpCircle } from 'lucide-react';
 import ContactSection from '../components/ContactSection';
+import { usePageSeo } from '../hooks/usePageSeo';
+import { buildFaqJsonLd, safeJsonLdStringify } from '../lib/commerce/seo';
 
 const FOOD_FAQS = [
   {
@@ -23,15 +24,21 @@ const FOOD_FAQS = [
 ];
 
 export default function ContactPage() {
-  useEffect(() => {
-    document.title = 'Contact & Support FAQs | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Contact & Support FAQs | PARADIESE — Sundry Crunchy',
+    description:
+      'Reach Paradiese Sundry Crunchy in Bhiwandi, Maharashtra for retail orders, shipping updates, shelf life questions, or B2B quotes.',
+    path: '/contact',
+  });
+
+  const faqJsonLd = safeJsonLdStringify(buildFaqJsonLd(FOOD_FAQS));
 
   return (
     <div className="pt-24 sm:pt-28 lg:pt-32 bg-cream">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: faqJsonLd }}
+      />
       <div className="mx-auto max-w-5xl px-5 sm:px-8 pt-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted">
           <Link to="/" className="hover:text-forest font-medium inline-flex items-center gap-1">

@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Building2 } from 'lucide-react';
+import { brandInfo } from '../data/products';
+import { usePageSeo } from '../hooks/usePageSeo';
+import { buildOrganizationJsonLd, safeJsonLdStringify } from '../lib/commerce/seo';
 import Hero from '../components/Hero';
 import BenefitsStrip from '../components/BenefitsStrip';
 import CategoryCollections from '../components/CategoryCollections';
@@ -9,8 +12,21 @@ import ComboBundlesSection from '../components/ComboBundlesSection';
 import CustomerProofSection from '../components/CustomerProofSection';
 
 export default function HomePage({ onOpenCart }) {
+  usePageSeo({
+    title: 'PARADIESE — Sundry Crunchy | Pure Dehydrated Vegetable & Spice Powders India',
+    description:
+      'Shop 100% pure, preservative-free dehydrated vegetable powders, Kashmiri spices, and superfood blends direct from Paradiese Sundry Crunchy (Bhiwandi, India). D2C pouches & HoReCa bulk supply.',
+    path: '/',
+  });
+
+  const organizationJsonLd = safeJsonLdStringify(buildOrganizationJsonLd(brandInfo));
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: organizationJsonLd }}
+      />
       <Hero />
       <BenefitsStrip />
       <CategoryCollections />

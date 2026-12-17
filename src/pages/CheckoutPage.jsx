@@ -19,6 +19,7 @@ import { useStore } from '../context/StoreContext';
 import { calculateOrderTotals, formatInr } from '../lib/commerce/money';
 import { INDIAN_STATES } from '../lib/commerce/location';
 import { shippingAddressSchema } from '../lib/commerce/schemas';
+import { usePageSeo } from '../hooks/usePageSeo';
 
 function saveOrderReceiptSession(orderNumber, payload) {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
@@ -120,12 +121,12 @@ export default function CheckoutPage() {
   const lastResolvedPinRef = useRef('');
   const lookupSeqRef = useRef(0);
 
-  useEffect(() => {
-    document.title = 'Secure Checkout | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Secure Checkout | PARADIESE — Sundry Crunchy',
+    description: 'Complete your Paradiese Sundry Crunchy order via Razorpay UPI/Cards or Cash on Delivery.',
+    path: '/checkout',
+    noindex: true,
+  });
 
   const isInterState = address.state.trim().toLowerCase() !== 'maharashtra';
 

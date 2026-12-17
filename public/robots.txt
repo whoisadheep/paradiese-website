@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /orders/
+Disallow: /api/
+Disallow: /*?*sort=
+Disallow: /*?*q=
+Disallow: /*?*use=
+Disallow: /*?*price=
+
+Sitemap: https://paradiesesundrycrunchy.com/sitemap.xml

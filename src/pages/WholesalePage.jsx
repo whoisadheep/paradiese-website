@@ -1,15 +1,15 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Boxes, Factory, Truck } from 'lucide-react';
 import B2BSection from '../components/B2BSection';
+import { usePageSeo } from '../hooks/usePageSeo';
 
 export default function WholesalePage() {
-  useEffect(() => {
-    document.title = 'Wholesale, HoReCa & Private Labelling | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Wholesale, HoReCa & Private Labelling | PARADIESE — Sundry Crunchy',
+    description:
+      'Direct B2B bulk dehydrated vegetable and spice powder manufacturer in Maharashtra. 5 kg to 100 kg+ HoReCa supply, GST billing, and private labelling.',
+    path: '/wholesale',
+  });
 
   return (
     <div className="pt-24 sm:pt-28 lg:pt-32 bg-ivory">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
 import { comboBundles, productCategories } from '../data/products';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import { usePageSeo } from '../hooks/usePageSeo';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 import { formatInr } from '../lib/commerce/money';
 
@@ -121,12 +122,14 @@ export default function ShopPage() {
   const isUnknownCategory = Boolean(category && !categoryMeta);
   const resolvedMeta = categoryMeta || productCategories[0];
 
-  useEffect(() => {
-    document.title = `${isUnknownCategory ? 'Collection Not Found' : resolvedMeta.label} | PARADIESE — Sundry Crunchy`;
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, [isUnknownCategory, resolvedMeta.label]);
+  usePageSeo({
+    title: `${isUnknownCategory ? 'Collection Not Found' : resolvedMeta.label} | PARADIESE — Sundry Crunchy`,
+    description: resolvedMeta.tagline
+      ? `${resolvedMeta.label} — ${resolvedMeta.tagline}. Pure dehydrated Indian powders with pan-India delivery.`
+      : 'Browse pure dehydrated vegetable powders, spice blends, and superfood powders from Paradiese Sundry Crunchy.',
+    path: category ? `/collections/${category}` : '/shop',
+    noindex: isUnknownCategory,
+  });
 
   const cleanSearch = useMemo(
     () => sanitizePlainText(searchQuery, 60).toLowerCase(),

@@ -1,15 +1,15 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react';
 import ComboBundlesSection from '../components/ComboBundlesSection';
+import { usePageSeo } from '../hooks/usePageSeo';
 
 export default function CombosPage({ onOpenCart }) {
-  useEffect(() => {
-    document.title = 'Pantry Combos & Trios | PARADIESE — Sundry Crunchy';
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, []);
+  usePageSeo({
+    title: 'Pantry Combos & Trios | PARADIESE — Sundry Crunchy',
+    description:
+      'Save on curated 3-pack dehydrated vegetable, masala spice, and superfood pantry bundles from Paradiese Sundry Crunchy.',
+    path: '/combos',
+  });
 
   return (
     <div className="pt-24 sm:pt-28 lg:pt-32 bg-ivory min-h-[75vh]">

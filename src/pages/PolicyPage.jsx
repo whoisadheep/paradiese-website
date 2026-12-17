@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { brandInfo } from '../data/products';
 import { useStore } from '../context/StoreContext';
+import { usePageSeo } from '../hooks/usePageSeo';
 import { formatInr } from '../lib/commerce/money';
 
 function buildPolicies(settings) {
@@ -98,12 +98,14 @@ export default function PolicyPage() {
   const policies = buildPolicies(settings);
   const policy = policies[policySlug];
 
-  useEffect(() => {
-    document.title = `${policy ? policy.title : 'Store Policies'} | PARADIESE — Sundry Crunchy`;
-    return () => {
-      document.title = 'PARADIESE — Sundry Crunchy | Taste Never Ends';
-    };
-  }, [policy]);
+  usePageSeo({
+    title: `${policy ? policy.title : 'Store Policies'} | PARADIESE — Sundry Crunchy`,
+    description: policy
+      ? `${policy.title} for Paradiese Sundry Crunchy — pan-India D2C & B2B dehydrated food orders.`
+      : 'Read Privacy, Terms, Shipping, and Refund & Cancellation policies for Paradiese Sundry Crunchy.',
+    path: policy ? `/policies/${policySlug}` : '/policies/privacy',
+    noindex: !policy,
+  });
 
   if (!policy) {
     return (
