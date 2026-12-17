@@ -1,5 +1,6 @@
 import { ArrowRight, Sparkles, HeartHandshake } from 'lucide-react';
 import { useLenis } from 'lenis/react';
+import SmartImage from './SmartImage';
 
 export default function BrandStory() {
   const lenis = useLenis();
@@ -21,9 +22,10 @@ export default function BrandStory() {
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
             {/* Left: Plate of Dehydrated Fruits */}
             <div className="lg:col-span-5 xl:col-span-4 relative overflow-hidden h-48 sm:h-56 lg:h-64">
-              <img
+              <SmartImage
                 src="/images/products/dehydrated-fruits.webp"
                 alt="Paradiese natural dehydrated fruits and ingredients"
+                containerClassName="w-full h-full"
                 className="w-full h-full object-cover object-center transform transition-transform duration-700 hover:scale-104"
                 loading="lazy"
                 width={600}

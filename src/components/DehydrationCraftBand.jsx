@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import SmartImage from './SmartImage';
 
 const CRAFT_POINTS = [
   {
@@ -87,17 +88,14 @@ export default function DehydrationCraftBand() {
           {/* Right Column: Pure Photographic 2x2 Visual Grid (Zero Clutter) */}
           <div className="lg:col-span-6 grid grid-cols-2 gap-3.5 sm:gap-4">
             {CRAFT_GALLERY.map((photo) => (
-              <div
+              <SmartImage
                 key={photo.src}
-                className="group overflow-hidden rounded-2xl border border-cream/10 bg-forest aspect-[4/3]"
-              >
-                <img
-                  src={photo.src}
-                  alt={photo.alt}
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                  loading="lazy"
-                />
-              </div>
+                src={photo.src}
+                alt={photo.alt}
+                containerClassName="group rounded-2xl border border-cream/10 bg-forest aspect-[4/3]"
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                loading="lazy"
+              />
             ))}
           </div>
         </div>

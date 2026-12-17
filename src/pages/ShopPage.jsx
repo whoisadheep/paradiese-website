@@ -15,6 +15,7 @@ import {
 import { comboBundles, productCategories } from '../data/products';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import SmartImage from '../components/SmartImage';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { sanitizePlainText } from '../lib/commerce/schemas';
 import { formatInr } from '../lib/commerce/money';
@@ -228,17 +229,14 @@ export default function ShopPage() {
 
           <div className="lg:col-span-4 grid grid-cols-3 gap-2.5">
             {previewThumbs.map((imgSrc, idx) => (
-              <div
+              <SmartImage
                 key={`${imgSrc}-${idx}`}
-                className="aspect-[4/3] rounded-2xl overflow-hidden border border-forest/10 bg-[#EFEAD9] shadow-2xs"
-              >
-                <img
-                  src={imgSrc}
-                  alt="Paradiese Sundry Crunchy pouch"
-                  className="w-full h-full object-cover"
-                  loading="eager"
-                />
-              </div>
+                src={imgSrc}
+                alt="Paradiese Sundry Crunchy pouch"
+                containerClassName="aspect-[4/3] rounded-2xl border border-forest/10 bg-[#EFEAD9] dark:bg-[#192920] shadow-2xs"
+                className="w-full h-full object-cover"
+                loading="eager"
+              />
             ))}
           </div>
         </div>

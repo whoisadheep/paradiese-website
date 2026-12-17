@@ -2,6 +2,7 @@ import { ArrowRight, Star, ShieldCheck, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
+import SmartImage from './SmartImage';
 
 const QUICK_RANGE_TILES = [
   {
@@ -141,12 +142,13 @@ export default function Hero() {
               {/* Featured Pantry Banner Card */}
               <Link
                 to="/shop"
-                className="group relative block overflow-hidden rounded-2xl border border-cream/15 bg-[#EFEAD9]"
+                className="group relative block overflow-hidden rounded-2xl border border-cream/15 bg-[#EFEAD9] dark:bg-[#192920]"
               >
-                <img
+                <SmartImage
                   src="/images/hero-composition.webp"
                   alt="Paradiese Sundry Crunchy natural dehydrated onion powder pouch with fresh red onions and harvest backdrop"
-                  className="w-full h-[185px] sm:h-[220px] lg:h-[225px] object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
+                  containerClassName="w-full h-[185px] sm:h-[220px] lg:h-[225px]"
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                   width={836}
                   height={360}
                   loading="eager"
@@ -175,11 +177,12 @@ export default function Hero() {
                   <Link
                     key={tile.id}
                     to={tile.href}
-                    className="group relative rounded-xl overflow-hidden border border-cream/15 bg-[#EFEAD9] aspect-[4/3] sm:aspect-[5/4] block transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                    className="group relative rounded-xl overflow-hidden border border-cream/15 bg-[#EFEAD9] dark:bg-[#192920] aspect-[4/3] sm:aspect-[5/4] block transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                   >
-                    <img
+                    <SmartImage
                       src={tile.image}
                       alt={tile.alt}
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       loading="eager"
                     />

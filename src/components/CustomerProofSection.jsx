@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Quote, Star } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
+import SmartImage from './SmartImage';
 
 const FEATURED_REVIEW_SLUGS = ['tomato-powder', 'kashmiri-chilli-powder', 'moringa-powder'];
 
@@ -73,10 +74,11 @@ export default function CustomerProofSection() {
                 to={`/products/${product.slug}`}
                 className="group pt-4 border-t border-cream flex items-center gap-3 hover:text-forest transition-colors"
               >
-                <img
+                <SmartImage
                   src={product.image}
                   alt={product.name}
-                  className="w-12 h-12 rounded-lg object-cover bg-cream shrink-0 transition-transform duration-300 group-hover:scale-105"
+                  containerClassName="w-12 h-12 rounded-lg bg-cream shrink-0"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   loading="lazy"
                 />
                 <div className="min-w-0 flex-1">

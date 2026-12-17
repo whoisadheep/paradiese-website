@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { productCategories } from '../data/products';
 import { useStore } from '../context/StoreContext';
 import { formatInr } from '../lib/commerce/money';
+import SmartImage from './SmartImage';
 
 const COLLECTION_META = {
   vegetable: {
@@ -73,9 +74,10 @@ export default function CategoryCollections() {
                 className="group rounded-2xl overflow-hidden border border-forest/10 hover:border-forest/30 hover:shadow-lg transition-all duration-300 flex flex-col bg-ivory"
               >
                 <Link to={`/collections/${cat.id}`} className={`relative h-48 sm:h-52 overflow-hidden block ${meta.accentBg}`}>
-                  <img
+                  <SmartImage
                     src={meta.featuredImage}
                     alt={`${cat.label} — Paradiese Sundry Crunchy`}
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                     loading="lazy"
                   />

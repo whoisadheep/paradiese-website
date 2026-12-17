@@ -4,6 +4,7 @@ import { PackagePlus, Check, Sparkles, ArrowRight } from 'lucide-react';
 import { comboBundles } from '../data/products';
 import { useCart } from '../context/cartStore';
 import { formatInr } from '../lib/commerce/money';
+import SmartImage from './SmartImage';
 
 export default function ComboBundlesSection({ onOpenCart }) {
   const { addItem } = useCart();
@@ -83,10 +84,11 @@ export default function ComboBundlesSection({ onOpenCart }) {
                         to={`/products/${prod.slug}`}
                         className="group bg-ivory rounded-xl overflow-hidden border border-cream shadow-2xs block"
                       >
-                        <img
+                        <SmartImage
                           src={prod.image}
                           alt={prod.name}
-                          className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-300"
+                          containerClassName="w-full aspect-[4/3]"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
                         />
                         <div className="px-1.5 py-1 text-[10px] font-semibold text-dark truncate text-center">

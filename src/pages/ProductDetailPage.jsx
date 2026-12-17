@@ -26,6 +26,7 @@ import { calculatePer100gPaise, formatInr } from '../lib/commerce/money';
 import { indianPincodeSchema } from '../lib/commerce/schemas';
 import { buildProductJsonLd, safeJsonLdStringify } from '../lib/commerce/seo';
 import ProductCard from '../components/ProductCard';
+import SmartImage from '../components/SmartImage';
 import { usePageSeo } from '../hooks/usePageSeo';
 
 function getEstimatedDeliveryRange() {
@@ -206,11 +207,12 @@ function ProductDetailContent({ slug, onOpenCart }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Left Column: Interactive Studio Gallery + Quick Spec Ledger */}
           <div className="lg:col-span-5 lg:sticky lg:top-32 space-y-4">
-            <div className="group relative rounded-3xl bg-[#EFEAD9]/65 border border-forest/10 p-5 sm:p-7 flex items-center justify-center overflow-hidden shadow-xs">
-              <img
+            <div className="group relative rounded-3xl bg-[#EFEAD9]/65 dark:bg-[#192920] border border-forest/10 p-5 sm:p-7 flex items-center justify-center overflow-hidden shadow-xs">
+              <SmartImage
                 src={displayImage}
                 alt={`${product.name} — Paradiese Sundry Crunchy`}
-                className="w-full max-h-[460px] object-contain rounded-2xl drop-shadow-md transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                containerClassName="w-full aspect-square max-h-[460px] rounded-2xl"
+                className="w-full h-full object-contain rounded-2xl drop-shadow-md transition-transform duration-500 ease-out group-hover:scale-[1.02]"
               />
               {product.badge && (
                 <span className="absolute top-4 left-4 rounded-full bg-gold text-forest-deep px-3 py-1 text-xs font-bold shadow-xs">

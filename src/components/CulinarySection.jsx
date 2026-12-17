@@ -1,6 +1,7 @@
 import { ArrowRight, Utensils } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { culinaryApplications } from '../data/products';
+import SmartImage from './SmartImage';
 
 export default function CulinarySection() {
   const navigate = useNavigate();
@@ -42,9 +43,10 @@ export default function CulinarySection() {
                 {/* Dish Picture & Badge Row */}
                 <div className="flex items-center justify-between mb-5">
                   <div className="w-20 h-20 rounded-full bg-ivory p-1.5 shadow-sm border border-cream flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition-transform duration-300">
-                    <img
+                    <SmartImage
                       src={item.image}
                       alt={item.name}
+                      containerClassName="w-full h-full rounded-full"
                       className="w-full h-full object-contain"
                       loading="lazy"
                       width={80}

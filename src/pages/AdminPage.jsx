@@ -30,6 +30,7 @@ import AdminCatalogPanel from '../components/admin/AdminCatalogPanel';
 import AdminOrdersPanel from '../components/admin/AdminOrdersPanel';
 import AdminSettingsPanel from '../components/admin/AdminSettingsPanel';
 import ThemeToggle from '../components/ThemeToggle';
+import { AdminDashboardSkeleton, SkeletonBlock } from '../components/Skeleton';
 import { usePageSeo } from '../hooks/usePageSeo';
 import {
   badgeStyleForPayment,
@@ -441,10 +442,16 @@ export default function AdminPage() {
   // ── 1. Loading Session Check ─────────────────────────────────────────
   if (authState.loading) {
     return (
-      <div className="min-h-screen bg-ivory flex items-center justify-center p-4">
-        <div className="rounded-3xl bg-cream/60 border border-forest/15 px-8 py-10 text-center max-w-sm w-full">
-          <RefreshCw size={26} className="mx-auto text-forest animate-spin mb-3" />
-          <p className="text-sm font-semibold text-dark">Checking Admin Session...</p>
+      <div className="min-h-screen bg-ivory p-4 sm:p-8" aria-label="Checking Admin Session" role="status">
+        <div className="mx-auto max-w-[1440px] space-y-6">
+          <div className="flex items-center justify-between border-b border-cream pb-4">
+            <SkeletonBlock className="h-9 w-44 rounded-xl" />
+            <div className="flex gap-2">
+              <SkeletonBlock className="h-9 w-24 rounded-full" />
+              <SkeletonBlock className="h-9 w-24 rounded-full" />
+            </div>
+          </div>
+          <AdminDashboardSkeleton />
         </div>
       </div>
     );
@@ -729,6 +736,9 @@ export default function AdminPage() {
 
         {/* ── TAB: OVERVIEW ───────────────────────────────────────────── */}
         {activeTab === 'overview' && (
+          dataLoading && catalog.length === 0 && orders.length === 0 ? (
+            <AdminDashboardSkeleton />
+          ) : (
           <div className="space-y-6">
             {/* 4 KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -980,6 +990,7 @@ export default function AdminPage() {
               )}
             </div>
           </div>
+          )
         )}
 
         {/* ── TAB: ORDERS ─────────────────────────────────────────────── */}

@@ -9,6 +9,7 @@ import Navbar from './components/Navbar';
 import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import BackToTop from './components/BackToTop';
+import { PageRouteSkeleton } from './components/Skeleton';
 import HomePage from './pages/HomePage';
 
 const ShopPage = lazy(() => import('./pages/ShopPage'));
@@ -47,7 +48,7 @@ function AppShell({ cartOpen, openCart, closeCart }) {
       {!isAdminRoute && <Navbar onOpenCart={openCart} />}
 
       <main className="flex-1">
-        <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
+        <Suspense fallback={<PageRouteSkeleton />}>
           <Routes>
             <Route path="/" element={<HomePage onOpenCart={openCart} />} />
             <Route path="/shop" element={<ShopPage />} />

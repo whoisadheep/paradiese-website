@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShoppingBag, Check, Star, ArrowUpRight } from 'lucide-react';
 import { useCart } from '../context/cartStore';
 import { formatInr, calculatePer100gPaise } from '../lib/commerce/money';
+import SmartImage from './SmartImage';
 
 export default function ProductCard({ product }) {
   const { addItem } = useCart();
@@ -58,16 +59,15 @@ export default function ProductCard({ product }) {
     >
       {/* ── Unified Studio Showcase Frame with Hover Cross-Preview ── */}
       <div className="overflow-hidden bg-[#EFEAD9] dark:bg-[#192920] relative">
-        <div className="aspect-[4/3] overflow-hidden relative">
-          <img
-            src={product.image}
-            alt={`Paradiese ${product.name} packaging and natural ingredients`}
-            className="product-image h-full w-full object-cover transform transition-transform duration-500 ease-out group-hover:scale-105"
-            loading="lazy"
-            width={560}
-            height={390}
-          />
-        </div>
+        <SmartImage
+          src={product.image}
+          alt={`Paradiese ${product.name} packaging and natural ingredients`}
+          containerClassName="aspect-[4/3] w-full"
+          className="product-image h-full w-full object-cover transform transition-transform duration-500 ease-out group-hover:scale-105"
+          loading="lazy"
+          width={560}
+          height={390}
+        />
 
         {/* Social Proof / Hierarchy Badges (Von Restorff Effect) */}
         {discountPct > 0 && (

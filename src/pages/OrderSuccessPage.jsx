@@ -12,6 +12,7 @@ import {
 import { brandInfo } from '../data/products';
 import { useStore } from '../context/StoreContext';
 import { usePageSeo } from '../hooks/usePageSeo';
+import { OrderLookupSkeleton } from '../components/Skeleton';
 import { formatInr } from '../lib/commerce/money';
 
 function readOrderReceiptSession(orderNumber) {
@@ -141,14 +142,7 @@ export default function OrderSuccessPage() {
   )}`;
 
   if (loading) {
-    return (
-      <section className="pt-32 pb-24 px-4 text-center max-w-xl mx-auto min-h-[70vh]">
-        <div className="rounded-3xl bg-cream/55 border border-forest/15 p-10">
-          <Clock size={32} className="mx-auto text-forest mb-3 animate-pulse" />
-          <p className="text-sm font-medium text-dark">Loading order details...</p>
-        </div>
-      </section>
-    );
+    return <OrderLookupSkeleton />;
   }
 
   if (needsVerification && !order) {
